@@ -4,6 +4,15 @@ root = false
 indent_style = space
 indent_size = 4
 
+# Internal C#-only app: VB keyword clashes (e.g. a type named Error) and static factories on generic
+# Result<T> are intentional.
+dotnet_diagnostic.CA1716.severity = none
+dotnet_diagnostic.CA1000.severity = none
+
 # Test names use underscores (Given_When_Then style) by convention.
 [tests/**.cs]
 dotnet_diagnostic.CA1707.severity = none
+
+# EF Core migrations are generated code.
+[src/Claims.Infrastructure/Persistence/Migrations/**.cs]
+generated_code = true
