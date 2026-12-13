@@ -1,0 +1,138 @@
+using System.Linq.Expressions;
+using Claims.Api.Application.Dtos.Claims;
+using Claims.Api.Application.Interfaces;
+using Claims.Api.Domain.Rules;
+using Claims.Models.Enums;
+using Microsoft.EntityFrameworkCore;
+
+namespace Claims.Api.Infrastructure.Persistence.Queries;
+
+/// <summary>Caseload grid: one filtered, sorted, paged SQL projection (plus one count and one tab-count query).</summary>
+internal sealed class ClaimQueries(ClaimsDbContext db) : IClaimQueries
+{
+    public async Task<CaseloadResult> GetCaseloadAsync(CaseloadCriteria c, CancellationToken cancellationToken)
+    {
+        // Row-level scope: adjusters see their own caseload, supervisors their team's.
+        var scoped = c.Role == UserRole.Supervisor
+            ? db.Claims.AsNoTracking().Where(x => x.AssignedAdjuster!.SupervisorId == c.UserId)
+            : db.Claims.AsNoTracking().Where(x => x.AssignedAdjusterId == c.UserId);
+
+        // "My actions" means the claim is waiting on the caller's role.
+        var actionParty = c.Role == UserRole.Supervisor ? PendingWith.Supervisor : PendingWith.Adjuster;
+
+        var counts = await scoped
+            .GroupBy(_ => 1)
+            .Select(g => new CaseloadCounts(
+                g.Count(x => x.PendingWith == actionParty && x.Status != ClaimStatus.Closed),
+                g.Count(x => x.PendingWith != actionParty && x.Status != ClaimStatus.Closed),
+                g.Count()))
+            .SingleOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false) ?? new CaseloadCounts(0, 0, 0);
+
+        var query = c.View switch
+        {
+            CaseloadView.MyActions => scoped.Where(x => x.PendingWith == actionParty && x.Status != ClaimStatus.Closed),
+            CaseloadView.WaitingOnOthers => scoped.Where(x => x.PendingWith != actionParty && x.Status != ClaimStatus.Closed),
+            _ => scoped,
+        };
+
+        if (c.Statuses.Count > 0)
+        {
+            var statuses = c.Statuses.ToArray();
+            query = query.Where(x => statuses.Contains(x.Status));
+        }
+        if (c.Priorities.Count > 0)
+        {
+            var priorities = c.Priorities.ToArray();
+            query = query.Where(x => priorities.Contains(x.Priority));
+        }
+        if (c.LineOfBusiness is { } lob)
+        {
+            query = query.Where(x => x.LineOfBusiness == lob);
+        }
+        if (c.Sla is { } sla)
+        {
+            var now = c.Now;
+            var soon = now + SlaPolicy.DueSoonWindow;
+            query = query.Where(x => x.Status != ClaimStatus.Closed);
+            query = sla switch
+            {
+                SlaState.Breached => query.Where(x => x.SlaDueAt < now),
+                SlaState.DueSoon => query.Where(x => x.SlaDueAt >= now && x.SlaDueAt < soon),
+                _ => query.Where(x => x.SlaDueAt >= soon),
+            };
+        }
+        if (c.Search is { } search)
+        {
+            // Trigram GIN indexes back these ILIKE '%…%' searches.
+            var pattern = "%" + EscapeLike(search) + "%";
+            query = query.Where(x =>
+                EF.Functions.ILike(x.ClaimNumber, pattern) ||
+                EF.Functions.ILike(x.ExternalReference, pattern) ||
+                EF.Functions.ILike(x.Policy!.PolicyNumber, pattern) ||
+                EF.Functions.ILike(x.Policy!.Policyholder!.FullName, pattern));
+        }
+
+        var total = await query.CountAsync(cancellationToken).ConfigureAwait(false);
+
+        var projected = query.Select(x => new
+        {
+            x.Id,
+            x.ClaimNumber,
+            PolicyholderName = x.Policy!.Policyholder!.FullName,
+            x.Policy!.PolicyNumber,
+            x.LineOfBusiness,
+            LossCause = x.LossEvent != null ? (LossCause?)x.LossEvent.Cause : null,
+            InsuredItem = x.InsuredItems.OrderBy(i => i.Id).Select(i => i.Description).FirstOrDefault(),
+            x.Status,
+            x.PendingWith,
+            x.Priority,
+            x.ReportedAt,
+            x.SlaDueAt,
+            x.UpdatedAt,
+            x.Currency,
+            Outstanding = db.ClaimFinancials.Where(f => f.ClaimId == x.Id).Sum(f => (decimal?)f.Outstanding) ?? 0m,
+            HasPendingReserve = x.ReserveTransactions.Any(r => r.Status == ReserveStatus.PendingApproval),
+            AdjusterName = x.AssignedAdjuster!.DisplayName,
+            // Enums are stored as text; rank them so sorting follows meaning, not the alphabet.
+            PriorityRank = x.Priority == ClaimPriority.Low ? 0 : x.Priority == ClaimPriority.Normal ? 1 : x.Priority == ClaimPriority.High ? 2 : 3,
+            StatusRank = x.Status == ClaimStatus.Registered ? 0 : x.Status == ClaimStatus.InReview ? 1 : x.Status == ClaimStatus.AwaitingInfo ? 2
+                : x.Status == ClaimStatus.Approved ? 3 : x.Status == ClaimStatus.Settled ? 4 : x.Status == ClaimStatus.Declined ? 5 : 6,
+        });
+
+        var desc = c.Direction == SortDirection.Desc;
+        var ordered = c.SortBy switch
+        {
+            CaseloadSortField.Priority => Order(projected, x => x.PriorityRank, desc).ThenBy(x => x.SlaDueAt),
+            CaseloadSortField.Status => Order(projected, x => x.StatusRank, desc).ThenBy(x => x.SlaDueAt),
+            CaseloadSortField.ReportedAt => Order(projected, x => x.ReportedAt, desc),
+            CaseloadSortField.UpdatedAt => Order(projected, x => x.UpdatedAt, desc),
+            CaseloadSortField.ClaimNumber => Order(projected, x => x.ClaimNumber, desc),
+            CaseloadSortField.Outstanding => Order(projected, x => x.Outstanding, desc),
+            _ => Order(projected, x => x.SlaDueAt, desc),
+        };
+
+        var rows = await ordered
+            .ThenBy(x => x.Id) // stable paging
+            .Skip((c.Page - 1) * c.PageSize)
+            .Take(c.PageSize)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return new CaseloadResult(
+            rows.Select(r => new CaseloadRow(
+                r.Id, r.ClaimNumber, r.PolicyholderName, r.PolicyNumber, r.LineOfBusiness, r.LossCause, r.InsuredItem,
+                r.Status, r.PendingWith, r.Priority, r.ReportedAt, r.SlaDueAt, r.UpdatedAt, r.Currency, r.Outstanding,
+                r.HasPendingReserve, r.AdjusterName)).ToList(),
+            total,
+            counts);
+    }
+
+    private static IOrderedQueryable<T> Order<T, TKey>(IQueryable<T> source, Expression<Func<T, TKey>> key, bool descending) =>
+        descending ? source.OrderByDescending(key) : source.OrderBy(key);
+
+    private static string EscapeLike(string value) =>
+        value.Replace("\\", "\\\\", StringComparison.Ordinal)
+             .Replace("%", "\\%", StringComparison.Ordinal)
+             .Replace("_", "\\_", StringComparison.Ordinal);
+}

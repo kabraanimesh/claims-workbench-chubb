@@ -1,0 +1,72 @@
+using Claims.Api.Application.Dtos.Claims;
+using Claims.Api.Domain.Rules;
+using Claims.Models.Enums;
+
+namespace Claims.Api.Application.Interfaces;
+
+// Read-side ports: projections straight from SQL for lists, so a caseload page is one query, not N aggregates.
+// They return flat rows; services map rows to DTOs (Application/Mapping).
+
+public sealed record CaseloadCriteria(
+    Guid UserId,
+    UserRole Role,
+    CaseloadView View,
+    IReadOnlyCollection<ClaimStatus> Statuses,
+    IReadOnlyCollection<ClaimPriority> Priorities,
+    LineOfBusiness? LineOfBusiness,
+    SlaState? Sla,
+    string? Search,
+    CaseloadSortField SortBy,
+    SortDirection Direction,
+    int Page,
+    int PageSize,
+    DateTimeOffset Now);
+
+public sealed record CaseloadRow(
+    Guid Id,
+    string ClaimNumber,
+    string PolicyholderName,
+    string PolicyNumber,
+    LineOfBusiness LineOfBusiness,
+    LossCause? LossCause,
+    string? InsuredItem,
+    ClaimStatus Status,
+    PendingWith PendingWith,
+    ClaimPriority Priority,
+    DateTimeOffset ReportedAt,
+    DateTimeOffset SlaDueAt,
+    DateTimeOffset UpdatedAt,
+    string Currency,
+    decimal Outstanding,
+    bool HasPendingReserve,
+    string AssignedAdjusterName);
+
+public sealed record CaseloadCounts(int MyActions, int WaitingOnOthers, int All);
+
+public sealed record CaseloadResult(IReadOnlyList<CaseloadRow> Rows, int TotalCount, CaseloadCounts Counts);
+
+public interface IClaimQueries
+{
+    Task<CaseloadResult> GetCaseloadAsync(CaseloadCriteria criteria, CancellationToken cancellationToken);
+}
+
+public sealed record TimelineCursor(DateTimeOffset OccurredAt, long Id);
+
+public sealed record TimelineRow(
+    long Id,
+    DateTimeOffset OccurredAt,
+    Guid? ActorId,
+    string? ActorName,
+    string? ActorRole,
+    string Action,
+    string EntityType,
+    string EntityId,
+    string? Reason,
+    string? Before,
+    string? After);
+
+public interface ITimelineQueries
+{
+    /// <summary>Newest first, strictly older than <paramref name="before"/> when given.</summary>
+    Task<IReadOnlyList<TimelineRow>> GetAsync(Guid claimId, TimelineCursor? before, int take, CancellationToken cancellationToken);
+}

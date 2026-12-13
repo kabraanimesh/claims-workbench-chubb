@@ -1,0 +1,74 @@
+using Claims.Api.Application.Common;
+using Claims.Api.Application.Interfaces;
+using Claims.Models.Entities;
+using Claims.Models.Enums;
+
+namespace Claims.UnitTests.Application.Fakes;
+
+internal sealed class FakeCaller : IRequestContext
+{
+    public Guid? UserId { get; set; }
+    public UserRole? Role { get; set; }
+    public string? MarketCode { get; set; }
+    public string CorrelationId { get; } = "test";
+    public bool IsSystem => false;
+
+    public static FakeCaller As(User user) => new() { UserId = user.Id, Role = user.Role, MarketCode = user.MarketCode };
+}
+
+internal sealed class FakeClock : IClock
+{
+    public DateTimeOffset UtcNow { get; set; } = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+}
+
+internal sealed class FakeUnitOfWork : IUnitOfWork
+{
+    public List<AuditInfo?> Saves { get; } = [];
+    public bool FailWithConcurrencyConflict { get; set; }
+
+    public Task SaveChangesAsync(CancellationToken cancellationToken = default) => Save(null);
+
+    public Task SaveChangesAsync(AuditInfo audit, CancellationToken cancellationToken = default) => Save(audit);
+
+    private Task Save(AuditInfo? audit)
+    {
+        if (FailWithConcurrencyConflict) throw new ConcurrencyConflictException();
+        Saves.Add(audit);
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class FakeOutbox : IOutbox
+{
+    public List<object> Events { get; } = [];
+
+    public void Enqueue<TEvent>(TEvent integrationEvent) where TEvent : notnull => Events.Add(integrationEvent);
+}
+
+internal sealed class InMemoryUsers(params User[] users) : IUserRepository
+{
+    public Task<User?> GetByUsernameAsync(string username, CancellationToken cancellationToken) =>
+        Task.FromResult(users.SingleOrDefault(u => u.Username == username));
+
+    public Task<User?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
+        Task.FromResult(users.SingleOrDefault(u => u.Id == id));
+}
+
+internal sealed class InMemoryClaims(params Claim[] claims) : IClaimRepository
+{
+    public List<ClaimNote> AddedNotes { get; } = [];
+
+    public Task<ClaimAccessInfo?> GetAccessInfoAsync(Guid id, CancellationToken cancellationToken) =>
+        Task.FromResult(Find(id) is { } c ? new ClaimAccessInfo(c.Id, c.MarketCode, c.AssignedAdjusterId, c.AssignedAdjuster?.SupervisorId) : null);
+
+    public Task<Claim?> GetDetailAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Find(id));
+
+    public Task<Claim?> GetForUpdateAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Find(id));
+
+    public Task<Guid?> FindClaimIdForReserveAsync(Guid reserveTransactionId, CancellationToken cancellationToken) =>
+        Task.FromResult(claims.FirstOrDefault(c => c.ReserveTransactions.Any(r => r.Id == reserveTransactionId))?.Id);
+
+    public void AddNote(ClaimNote note) => AddedNotes.Add(note);
+
+    private Claim? Find(Guid id) => claims.SingleOrDefault(c => c.Id == id);
+}

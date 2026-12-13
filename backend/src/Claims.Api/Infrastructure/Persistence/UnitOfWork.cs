@@ -1,0 +1,33 @@
+using Claims.Api.Application.Common;
+using Claims.Api.Application.Interfaces;
+using Microsoft.EntityFrameworkCore;
+
+namespace Claims.Api.Infrastructure.Persistence;
+
+/// <summary>
+/// One SaveChanges = one transaction containing the business rows, the audit rows (interceptor) and any outbox
+/// rows queued through <see cref="IOutbox"/>.
+/// </summary>
+internal sealed class UnitOfWork(ClaimsDbContext context) : IUnitOfWork
+{
+    public Task SaveChangesAsync(CancellationToken cancellationToken = default) => SaveAsync(null, cancellationToken);
+
+    public Task SaveChangesAsync(AuditInfo audit, CancellationToken cancellationToken = default) => SaveAsync(audit, cancellationToken);
+
+    private async Task SaveAsync(AuditInfo? audit, CancellationToken cancellationToken)
+    {
+        context.PendingAudit = audit;
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            throw new ConcurrencyConflictException("The record was modified by another user.", ex);
+        }
+        finally
+        {
+            context.PendingAudit = null;
+        }
+    }
+}

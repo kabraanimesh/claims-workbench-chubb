@@ -1,5 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
+  <!--
+    The whole backend in one project. Layers are folders/namespaces, enforced by tests/Claims.Architecture.Tests:
+      Controllers, Http, Auth, OpenApi  HTTP surface (controllers call Application services only)
+      Application                       use cases: services, DTOs, mapping, validation, ports
+      Domain                            pure business rules over Claims.Models
+      Infrastructure                    EF Core persistence, migrations, seeding, adapters
+    Claims.Models (entities) stays a separate, dependency-free project for code-first migrations.
+  -->
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
@@ -7,12 +16,32 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.11" />
+    <InternalsVisibleTo Include="Claims.UnitTests" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Claims.Application\Claims.Application.csproj" />
-    <ProjectReference Include="..\Claims.Infrastructure\Claims.Infrastructure.csproj" />
+    <!-- HTTP -->
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
+    <PackageReference Include="Serilog.AspNetCore" Version="10.0.0" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="11.0.1" />
+    <!-- Lifts the vulnerable 10.0.2 pulled in by Microsoft.IdentityModel (GHSA-jhxf-6qff-p2jg) -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <!-- Persistence -->
+    <PackageReference Include="EFCore.NamingConventions" Version="10.0.1" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.16" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
+    <!-- Demo data -->
+    <PackageReference Include="Bogus" Version="35.6.5" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Claims.Models\Claims.Models.csproj" />
   </ItemGroup>
 
 </Project>

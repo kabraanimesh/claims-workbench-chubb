@@ -21,10 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Claims.Api\Claims.Api.csproj" />
-    <ProjectReference Include="..\..\src\Claims.Application\Claims.Application.csproj" />
-    <ProjectReference Include="..\..\src\Claims.Domain\Claims.Domain.csproj" />
     <ProjectReference Include="..\..\src\Claims.Models\Claims.Models.csproj" />
-    <ProjectReference Include="..\..\src\Claims.Infrastructure\Claims.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Claims.Worker\Claims.Worker.csproj" />
   </ItemGroup>
 

@@ -1,5 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk.Worker">
 
+  <!-- Thin host for the outbox worker: a separate process so it scales on its own (ADR 0001).
+       All logic lives in Claims.Api; this project only composes it without the HTTP pipeline. -->
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
@@ -8,11 +11,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.11" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Claims.Application\Claims.Application.csproj" />
-    <ProjectReference Include="..\Claims.Infrastructure\Claims.Infrastructure.csproj" />
+    <ProjectReference Include="..\Claims.Api\Claims.Api.csproj" />
   </ItemGroup>
 </Project>
