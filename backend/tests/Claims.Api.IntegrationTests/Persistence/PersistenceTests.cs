@@ -1,9 +1,9 @@
 using Claims.Api.IntegrationTests.Infrastructure;
-using Claims.Application.Common;
-using Claims.Application.Interfaces;
-using Claims.Domain.Events;
-using Claims.Infrastructure.Persistence;
-using Claims.Infrastructure.Persistence.Seeding;
+using Claims.Api.Application.Common;
+using Claims.Api.Application.Interfaces;
+using Claims.Api.Domain.Events;
+using Claims.Api.Infrastructure.Persistence;
+using Claims.Api.Infrastructure.Persistence.Seeding;
 using Claims.Models.Entities;
 using Claims.Models.Enums;
 using Microsoft.EntityFrameworkCore;

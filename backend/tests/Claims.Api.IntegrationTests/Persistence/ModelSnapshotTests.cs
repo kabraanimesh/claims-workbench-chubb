@@ -1,4 +1,4 @@
-using Claims.Infrastructure.Persistence;
+using Claims.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Claims.Api.IntegrationTests.Persistence;
@@ -13,6 +13,6 @@ public class ModelSnapshotTests
         using var context = new ClaimsDbContextFactory().CreateDbContext([]);
 
         Assert.False(context.Database.HasPendingModelChanges(),
-            "Entity model has changes not captured in a migration. Run: dotnet ef migrations add <Name> --project src/Claims.Infrastructure");
+            "Entity model has changes not captured in a migration. Run: dotnet ef migrations add <Name> --project src/Claims.Api.Infrastructure");
     }
 }

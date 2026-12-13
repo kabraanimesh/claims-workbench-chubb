@@ -1,7 +1,9 @@
-using Claims.Application.Interfaces;
-using Claims.Infrastructure;
-using Claims.Infrastructure.Persistence.Seeding;
+using Claims.Api.Application.Interfaces;
+using Claims.Api.Infrastructure;
+using Claims.Api.Infrastructure.Persistence.Seeding;
 using Claims.Models.Enums;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Testcontainers.PostgreSql;
@@ -16,7 +18,16 @@ public sealed class PostgresFixture : IAsyncLifetime
 {
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17-alpine").Build();
 
+    private WebApplicationFactory<Program>? _api;
+
     public string ConnectionString => _container.GetConnectionString();
+
+    /// <summary>The real API host (all middleware, auth and DI) pointed at the test database.</summary>
+    public WebApplicationFactory<Program> Api => _api ??= new WebApplicationFactory<Program>().WithWebHostBuilder(host => host
+        .UseSetting("ConnectionStrings:Claims", ConnectionString)
+        .UseSetting("Database:MigrateAndSeedOnStartup", "false") // the fixture already migrated and seeded
+        .UseSetting("Auth:LoginAttemptsPerMinute", "1000")
+        .UseSetting("Serilog:MinimumLevel:Default", "Warning"));
 
     public async Task InitializeAsync()
     {
@@ -26,7 +37,11 @@ public sealed class PostgresFixture : IAsyncLifetime
         await scope.ServiceProvider.GetRequiredService<DatabaseInitializer>().InitializeAsync();
     }
 
-    public Task DisposeAsync() => _container.DisposeAsync().AsTask();
+    public async Task DisposeAsync()
+    {
+        if (_api is not null) await _api.DisposeAsync();
+        await _container.DisposeAsync();
+    }
 
     /// <summary>Builds the real Infrastructure registrations against the container, acting as the given user.</summary>
     public ServiceProvider BuildServices(IRequestContext? requestContext = null)
