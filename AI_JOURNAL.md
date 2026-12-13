@@ -90,6 +90,28 @@ asked, what it proposed, what I accepted, and where I overrode or corrected it �
   referenced Infrastructure — 2 rules failed as expected; probe deleted, 8/8 pass.
 - Smoke run: API serves OpenAPI, worker starts, Vite serves the shell and proxies `/api` to the API.
 
+## Session 3 — 2026-12-13 · Phase 1: data model, domain rules, seed
+
+- **Asked:** Start phase 1.
+- **AI did:** 20 code-first entities in `Claims.Models`; Fluent configurations (snake_case, enums as text +
+  auto-generated CHECK constraints, JSONB owned types, trigram indexes, partial unique index "one pending reserve
+  per category"); generated `InitialSchema` + hand-written raw-SQL migration (partitioned append-only
+  `audit_log`, outbox `NOTIFY` trigger, `claim_financials` view); domain rules with 48 unit tests; audit
+  interceptor + unit of work + outbox; a deterministic Bogus seeder; Testcontainers integration tests.
+- **Verified rather than assumed:** ran `UPDATE`/`DELETE`/`TRUNCATE` against `audit_log` by hand — all rejected
+  (now also an integration test). Wrote SQL invariant checks over the seeded data instead of eyeballing it.
+- **Caught by those checks (AI's own bugs):**
+  - The audit interceptor overwrote `UpdatedAt` on insert, flattening seeded history to "now" → it now respects
+    explicit timestamps.
+  - 132 of 198 open claims showed as SLA-breached — the SLA clock ran from first report, so any claim older than
+    its target was "late" forever. Made a product call: **SLA = next action due**, restarting at each status
+    change (documented in DESIGN). Breaches dropped to a realistic 78.
+  - One audit row and some retry timestamps landed in the future for claims reported minutes ago → clamped to now.
+  - A stale-write test compared a JSONB column with `LIKE` → Postgres rejected it; asserted on correlation id.
+- **Deviations from the plan (recorded in IMPLEMENTATION_PLAN):** repositories moved to phase 2 with their
+  services; outbox enqueued explicitly via `IOutbox` instead of interceptor-collected domain events; audit hash
+  chain deferred (columns exist); seeded documents moved to phase 6 with blob storage.
+
 ---
 
 ## Reflections

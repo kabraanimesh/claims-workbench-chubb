@@ -98,6 +98,16 @@ message attempt-history UI → document preview → Testcontainers integration t
 
 **Done when** migrations and seed run on startup, an integration test confirms no pending model changes
 (`HasPendingModelChanges()` is false), and unit tests pass.
+
+**As built (deviations):**
+- Repository interfaces/implementations move to phase 2, next to the services that use them (no consumers yet).
+- Outbox rows are enqueued explicitly by services via `IOutbox` in the unit of work, not collected from domain
+  events by the interceptor — simpler and more visible; the interceptor only handles timestamps, version and audit.
+- Audit hash chain: columns only; chaining deferred.
+- Seeded documents move to phase 6 with the blob storage adapter.
+- SLA defined as "next action due": restarts at every status change.
+- Integration tests run against a throwaway Postgres container (Testcontainers) — audit/outbox atomicity,
+  stale-version rejection, append-only audit, seed invariants, idempotent startup.
 **Commits**: `feat(models): db entities and enums`, `feat(db): entity configurations and initial migration`,
 `feat(db): raw-sql migration for audit, outbox trigger and views`, `feat(core): claim state machine and reserve rules`,
 `feat(infra): repositories, unit of work, audit + outbox interceptor`, `feat(db): deterministic seed data`,

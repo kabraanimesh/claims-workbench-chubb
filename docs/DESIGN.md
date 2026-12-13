@@ -91,7 +91,7 @@ flowchart TB
     S["Claims.Application — Services (use cases)<br/>IClaimService, IReserveService, IDocumentService, IMessageService, …<br/>orchestration, authorization rules, transactions via IUnitOfWork"]
     D["Claims.Domain<br/>ClaimStateMachine, ReserveAuthorityPolicy, OutstandingCalculator, domain events"]
     M["Claims.Models<br/>DB entities (one class per table) + enums<br/>code-first source of truth · no dependencies"]
-    R["Claims.Infrastructure<br/>EF Core DbContext + Fluent configurations + migrations, repositories,<br/>interceptors (audit/outbox), MinIO blob storage, stub notification channel, seeding"]
+    R["Claims.Infrastructure<br/>EF Core DbContext + Fluent configurations + migrations, repositories,<br/>audit interceptor, outbox, MinIO blob storage, stub notification channel, seeding"]
     PG[(PostgreSQL)]
 
     C -->|calls service interfaces| S
@@ -161,7 +161,7 @@ backend/
         Migrations/                   #   Generated from Claims.Models + Configurations; raw-SQL steps for triggers,
                                       #   partitions, grants, views
         Repositories/
-        Interceptors/                 #   AuditAndOutboxInterceptor
+        Interceptors/                 #   AuditInterceptor (timestamps, version bump, audit rows)
         UnitOfWork.cs
       Storage/      S3BlobStorage (MinIO)
       Notifications/ StubNotificationChannel
@@ -195,7 +195,7 @@ backend/
 
 `ClaimsController.Transition(id, request, If-Match)` → `IClaimService.TransitionAsync(id, toStatus, reason,
 expectedVersion)` → loads claim via `IClaimRepository` → `ClaimStateMachine` validates → mutates entity →
-`IUnitOfWork.SaveChangesAsync()` (audit + outbox written by interceptor in the same transaction) →
+`IOutbox.Enqueue(event)` → `IUnitOfWork.SaveChangesAsync(new AuditInfo(action, reason))` (audit rows from the interceptor and outbox rows commit in the same transaction) →
 maps the `Claim` entity to a `ClaimDetailDto` → returns `Result<ClaimDetailDto>` → controller maps `Ok` → `200` + new ETag, `NotFound` → `404`,
 `Validation` → `400`, `Conflict` → `409`, `PreconditionFailed` → `412`, `Forbidden` → `403`.
 
@@ -271,6 +271,9 @@ stateDiagram-v2
   - `→ Closed` from `Settled` requires outstanding liability = 0.
   - `→ Declined`, `→ AwaitingInfo`, reopen require a reason.
   - No transition while the claim is pending with the supervisor.
+- **SLA = next action due.** `sla_due_at` is set from the priority target (Urgent 2d, High 5d, Normal 10d,
+  Low 20d) when the claim is reported and **restarts at every status change**, so a breach means the claim has
+  sat in one stage too long. "Due soon" = within 48 hours.
 
 ### 3.2 "Pending with" — who must act next
 
@@ -420,12 +423,16 @@ treated as a first-class, tamper-evident record.
 
 - **Same transaction**: an EF Core `SaveChanges` interceptor writes one `audit_log` row per changed
   aggregate (with `before`/`after` JSONB of changed fields) in the same transaction as the change. No
-  change can commit without its audit record.
+  change can commit without its audit record. The service names the business action and reason
+  (`AuditInfo`); otherwise the action defaults to `<Entity>Created|Updated|Deleted`.
+- **Outbox**: services enqueue integration events explicitly through `IOutbox`; the rows are added to the
+  same unit of work, so they commit or roll back with the change (verified by an integration test).
 - **Append-only**: the application DB role has `INSERT, SELECT` only on `audit_log`; a trigger rejects
   `UPDATE`/`DELETE` even for owners. Migrations run under a separate role.
 - **Who**: `actor_id` and `actor_role` come from the verified JWT, never from the request body.
 - **Tamper evidence**: `hash = sha256(prev_hash || canonical row)`, chained **per claim** (a global chain
   would serialise all writes). A verification endpoint/job can recompute a claim's chain.
+  _Status: the `prev_hash`/`hash` columns exist; chaining is deferred (first item to cut in the plan)._
 - **Retention & scale**: monthly range partitions; old partitions can be moved to cheaper storage/archived
   without touching live data.
 - **Timeline**: the Activity tab is a read model over `audit_log` — one source of truth for "what happened".

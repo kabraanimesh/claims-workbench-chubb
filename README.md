@@ -4,7 +4,7 @@ A unified workbench for motor and property **claims adjusters**: manage a caselo
 through their lifecycle, manage reserves (outstanding liability), attach documents and communicate with
 partner repairers.
 
-> Status: **Phase 0 — scaffolding.** See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md).
+> Status: **Phase 1 — data model, domain rules and seed data.** See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md).
 
 ## Stack
 
@@ -33,7 +33,7 @@ docker compose up -d
 
 # 2. Backend (from repo root)
 dotnet tool restore
-dotnet run --project backend/src/Claims.Api        # API + Swagger
+dotnet run --project backend/src/Claims.Api        # API; migrates + seeds the DB on first start (Development)
 dotnet run --project backend/src/Claims.Worker     # outbox worker (separate terminal)
 
 # 3. Frontend
@@ -48,12 +48,46 @@ npm run dev
 | API / Swagger | _added in phase 2_ |
 | MinIO console | http://localhost:9001 |
 
-Seeded logins: _added in phase 1_.
+### Seed data
+
+On first start in Development the API applies migrations and seeds deterministic demo data (fixed random
+seed, dates relative to today): 6 markets (GB, IE, FR, DE, AU, SG), 42 repairers and 300 motor/property claims
+across every status, including SLA breaches, reserves and payments, 25 reserve increases awaiting a supervisor,
+repairer message histories (some failed deliveries) and a full audit timeline per claim.
+The seeder skips if data already exists. To start fresh:
+
+```bash
+docker compose exec postgres psql -U claims_owner -d postgres -c "DROP DATABASE claims WITH (FORCE);" -c "CREATE DATABASE claims;"
+```
+
+**Seeded logins** (local demo only) — password for all: `Workbench!2026`
+
+| Username | Role | Market(s) |
+|---|---|---|
+| `gb.adjuster1`, `gb.adjuster2` | Adjuster (higher / lower reserve authority) | GB |
+| `ie.`, `fr.`, `de.`, `au.`, `sg.` + `adjuster1`/`adjuster2` | Adjuster | per prefix |
+| `sup.uki` / `sup.continental` / `sup.apac` | Supervisor (API approvals only) | GB+IE / FR+DE / AU+SG |
+
+### Database changes
+
+Entities live in `backend/src/Claims.Models`; mappings in `Claims.Infrastructure/Persistence/Configurations`.
+After changing either:
+
+```bash
+cd backend
+dotnet tool run dotnet-ef migrations add <Name> --project src/Claims.Infrastructure --output-dir Persistence/Migrations
+```
+
+A test fails if the model and the migrations drift apart. Objects EF can't model (partitioned append-only
+`audit_log`, outbox `NOTIFY` trigger, `claim_financials` view) live in the hand-written
+`AuditOutboxAndViews` migration. In production the app would connect as a role with only
+`INSERT, SELECT` on `audit_log`, with migrations run by a separate owner role; locally one role is used and
+the append-only trigger still blocks `UPDATE`/`DELETE`/`TRUNCATE`.
 
 ## Tests
 
 ```bash
-dotnet test backend/ClaimsWorkbench.slnx
+dotnet test backend/ClaimsWorkbench.slnx   # integration tests start a throwaway Postgres container (Docker required)
 cd frontend && npm test
 ```
 
