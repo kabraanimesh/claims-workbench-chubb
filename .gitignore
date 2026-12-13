@@ -1,0 +1,35 @@
+# Assessment brief and Office lock files — not part of the solution
+*.docx
+~$*
+
+# Local tool / editor settings
+.claude/settings.local.json
+.vs/
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.user
+*.suo
+
+# .NET
+bin/
+obj/
+TestResults/
+*.trx
+coverage*/
+
+# Node / frontend
+node_modules/
+dist/
+*.local
+npm-debug.log*
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
+
+# OS
+.DS_Store
+Thumbs.db
