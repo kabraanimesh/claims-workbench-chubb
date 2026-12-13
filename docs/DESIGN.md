@@ -83,113 +83,87 @@ flowchart LR
 ### 2.3 Backend solution layout
 
 The backend uses a strict **Controller → Service → Repository** layering
-([ADR 0013](adr/0013-controller-service-layering.md)).
+([ADR 0013](adr/0013-controller-service-layering.md)). Since phase 2 the layers are **folders of one project**,
+`Claims.Api`, enforced by architecture tests; only `Claims.Models` (entities) and the `Claims.Worker` host are
+separate projects ([ADR 0014](adr/0014-single-backend-project.md)).
 
 ```mermaid
 flowchart TB
-    C["Claims.Api — Controllers<br/>HTTP only: routing, auth attributes, request binding,<br/>ETag headers, Result → HTTP/ProblemDetails mapping"]
-    S["Claims.Application — Services (use cases)<br/>IClaimService, IReserveService, IDocumentService, IMessageService, …<br/>orchestration, authorization rules, transactions via IUnitOfWork"]
-    D["Claims.Domain<br/>ClaimStateMachine, ReserveAuthorityPolicy, OutstandingCalculator, domain events"]
-    M["Claims.Models<br/>DB entities (one class per table) + enums<br/>code-first source of truth · no dependencies"]
-    R["Claims.Infrastructure<br/>EF Core DbContext + Fluent configurations + migrations, repositories,<br/>audit interceptor, outbox, MinIO blob storage, stub notification channel, seeding"]
+    subgraph API["Claims.Api (one project)"]
+      C["Controllers · Http · Auth · OpenApi<br/>HTTP only: routing, auth attributes, request binding,<br/>ETag headers, Result → HTTP/ProblemDetails mapping"]
+      S["Application<br/>services (use cases), DTOs, mapping, validation,<br/>ports: repositories, queries, unit of work, outbox"]
+      D["Domain<br/>ClaimStateMachine, ReserveAuthorityPolicy, FinancialCalculator, SlaPolicy, events"]
+      R["Infrastructure<br/>EF Core DbContext + configurations + migrations, repositories, queries,<br/>audit interceptor, outbox, seeding, (later) MinIO storage, stub notifications"]
+    end
+    M["Claims.Models (project)<br/>DB entities + enums · code-first source of truth · no dependencies"]
+    W["Claims.Worker (thin host project)"]
     PG[(PostgreSQL)]
 
-    C -->|calls service interfaces| S
+    C -->|service interfaces| S
     S --> D
     D --> M
-    S -->|repository / port interfaces| R
+    S -->|ports| R
     R -->|maps + migrates| M
     R --> PG
-    W[Claims.Worker] -->|calls handlers/services| S
+    W -->|composes| R
 ```
 
 ```
 backend/
-  ClaimsWorkbench.sln
+  ClaimsWorkbench.slnx
   src/
-    Claims.Api/                       # HTTP layer — never references DbContext or EF Core
-      Controllers/
-        AuthController.cs             #   POST /auth/login, GET /me
-        ClaimsController.cs           #   caseload, detail, transitions, notes, timeline
-        ReservesController.cs         #   reserves, supervisor approve/reject
-        DocumentsController.cs
-        RepairersController.cs        #   repairers, assignments
-        MessagesController.cs
-        DashboardController.cs        #   phase 2
-        NotificationsController.cs    #   phase 2
-      Http/                           #   ETag/If-Match filter, Idempotency-Key filter, ResultExtensions (Result → IActionResult)
-      Middleware/                     #   Correlation id, exception → ProblemDetails
-      Program.cs                      #   Composition root (only place that wires Infrastructure via DI extension)
-    Claims.Application/               # Use cases
-      Services/                       #   Business logic only — one service per module
-        Claims/        IClaimService.cs, ClaimService.cs
-        Financials/    IReserveService.cs, ReserveService.cs
-        Documents/     IDocumentService.cs, DocumentService.cs
-        Partners/      IRepairerService.cs, RepairerService.cs, IMessageService.cs, MessageService.cs,
-                       MessageDeliveryHandler.cs (used by worker)
-        Audit/         ITimelineService.cs, TimelineService.cs
-        Auth/          IAuthService.cs, AuthService.cs
-        Notifications/ INotificationService.cs (phase 2)
-      Dtos/                           #   API/service request + response contracts — NOT DB entities
-        Claims/        ClaimSummaryDto, ClaimDetailDto, TransitionClaimRequest, AddNoteRequest, CaseloadQuery
-        Financials/    ReserveSummaryDto, ReserveEntryDto, AdjustReserveRequest, ReserveDecisionRequest
-        Documents/     DocumentDto, UploadDocumentRequest
-        Partners/      RepairerDto, AssignmentDto, MessageDto, DeliveryAttemptDto, SendMessageRequest
-        Audit/         TimelineEntryDto
-        Auth/          LoginRequest, LoginResponse, CurrentUserDto
-        Common/        PagedResult<T>, MoneyDto
-      Validators/                     #   FluentValidation validators for request DTOs
-      Mapping/                        #   Entity → DTO mappers (the only place both meet)
-      Interfaces/                     #   IClaimRepository, IReserveRepository, …, IUnitOfWork, IBlobStorage,
-                                      #   INotificationChannel, ICurrentUser, IClock
-      Common/                         #   Result<T>, error types
+    Claims.Api/                       # The backend
+      Program.cs                      #   Composition root (the only HTTP-side file that references Infrastructure)
+      Controllers/                    #   AuthController, ClaimsController, ReservesController, (later) Documents, Repairers, Messages…
+      Http/                           #   ResultExtensions (Result → ProblemDetails), ETags, CorrelationIdMiddleware, rate-limit policies
+      Auth/                           #   JwtOptions, JwtTokenIssuer, HttpRequestContext (caller from the JWT)
+      OpenApi/                        #   Bearer security scheme transformer
+      Application/                    #   Use cases — no EF Core, no ASP.NET Core
+        Services/<Module>/            #     IClaimService/ClaimService, ITimelineService, IReserveService, IAuthService…
+        Dtos/<Module>/                #     Request/response contracts — never DB entities
+        Mapping/                      #     Entity/row → DTO (the only place both meet)
+        Validators/                   #     Request validation → 400 with field errors
+        Security/                     #     ClaimAccess (row-level rules)
+        Interfaces/                   #     Ports: IClaimRepository, IUserRepository, IClaimQueries, ITimelineQueries,
+                                      #     IUnitOfWork, IOutbox, IRequestContext, IClock, IPasswordVerifier, ITokenIssuer
+        Common/                       #     Result<T>, Error
+      Domain/                         #   Pure rules over Claims.Models
+        Rules/                        #     ClaimStateMachine, ReserveAuthorityPolicy, FinancialCalculator, SlaPolicy
+        Events/                       #     Integration events (→ outbox)
+      Infrastructure/                 #   Implements the ports
+        Persistence/
+          ClaimsDbContext.cs, ClaimsDbContextFactory.cs (design-time), UnitOfWork.cs, EfOutbox.cs
+          Configurations/             #     Fluent mapping per entity (entities stay attribute-free)
+          Migrations/                 #     Generated + one hand-written raw-SQL migration
+          Interceptors/               #     AuditInterceptor (timestamps, version bump, audit rows)
+          Repositories/               #     Write side: aggregates for use cases
+          Queries/                    #     Read side: SQL projections for lists (caseload, timeline)
+          Seeding/                    #     Deterministic demo data
+        Security/                     #     PasswordVerifier (ASP.NET Core Identity hasher)
+        DependencyInjection.cs        #     AddInfrastructure(...)
     Claims.Models/                    # DB entities — separate project, code-first source of truth, NO dependencies
-      Entities/                       #   One POCO per table: Claim, Policy, Policyholder, LossEvent, InsuredItem,
-                                      #   ClaimParty, ReserveTransaction, Payment, Document, ClaimNote, Repairer,
-                                      #   RepairAssignment, Message, MessageDeliveryAttempt, AuditLogEntry,
-                                      #   OutboxMessage, Notification, User, Market
-      Enums/                          #   ClaimStatus, PendingWith, Priority, LineOfBusiness, ReserveCategory, …
-      Common/                         #   Base types: IAuditable (CreatedAt/By, UpdatedAt/By), IVersioned (Version)
-    Claims.Domain/                    # Pure business rules over the entities (references Claims.Models only)
-      Rules/                          #   ClaimStateMachine, ReserveAuthorityPolicy, OutstandingCalculator
-      Events/                         #   Domain events (→ outbox)
-    Claims.Infrastructure/            # Implements Application interfaces; owns code-first migrations
-      Persistence/
-        ClaimsDbContext.cs            #   DbSet<T> for every Claims.Models entity
-        ClaimsDbContextFactory.cs     #   IDesignTimeDbContextFactory — `dotnet ef` works without starting the API
-        Configurations/               #   IEntityTypeConfiguration<T> per entity (Fluent API — entities stay attribute-free)
-        Migrations/                   #   Generated from Claims.Models + Configurations; raw-SQL steps for triggers,
-                                      #   partitions, grants, views
-        Repositories/
-        Interceptors/                 #   AuditInterceptor (timestamps, version bump, audit rows)
-        UnitOfWork.cs
-      Storage/      S3BlobStorage (MinIO)
-      Notifications/ StubNotificationChannel
-      Auth/         JwtTokenIssuer, PasswordHasher adapter
-      Seeding/
-      DependencyInjection.cs          # AddInfrastructure(...)
-    Claims.Worker/                    # Generic host: OutboxDispatcher, SlaMonitor → call Application handlers
+      Entities/ Enums/ Values/ Views/ Common/
+    Claims.Worker/                    # Thin host: outbox dispatcher (+ handlers from phase 7); separate process
   tests/
-    Claims.Domain.Tests/              # Unit: state machine, authority policy, outstanding calc
-    Claims.Application.Tests/         # Unit: services with mocked repositories/ports
-    Claims.Architecture.Tests/        # NetArchTest: layering rules below
-    Claims.Api.IntegrationTests/      # WebApplicationFactory + Testcontainers PostgreSQL; also asserts
-                                      # HasPendingModelChanges() == false (entities and migrations in sync)
+    Claims.UnitTests/                 # Domain/ (rules) and Application/ (services with in-memory fakes)
+    Claims.Architecture.Tests/        # NetArchTest: layering rules below, by namespace
+    Claims.Api.IntegrationTests/      # WebApplicationFactory + Testcontainers PostgreSQL; model/migration sync;
+                                      # OpenAPI contract drift; worker composition
 ```
 
 **Layering rules (enforced by `Claims.Architecture.Tests`)**
 
 | Rule | Why |
 |---|---|
-| Controllers depend only on `Claims.Application` service interfaces and DTOs — **no `DbContext`, no repositories, no `Microsoft.EntityFrameworkCore`, no `Claims.Infrastructure` types**. | API layer is replaceable and testable; no business logic or data access leaks into HTTP code. |
-| A controller action = bind request → call **one** service method → map `Result<T>` to HTTP. No branching on business rules. | Use cases live in one place and are reused by the worker. |
-| `Claims.Application` depends on `Claims.Domain`, `Claims.Models` and its own abstractions only — **not on EF Core or Infrastructure**. | Services are unit-testable with fakes; persistence can change. |
-| **`Claims.Models` (DB entities) is its own project with no project or package dependencies** — no EF Core, no attributes. Table/column/index mapping lives in `Infrastructure/Persistence/Configurations`. | Code-first: the schema is defined in one place (entities + configurations) and migrations are generated from it. The entity project can be referenced by the API, worker, seeding and future tools without dragging in EF Core. |
-| `Claims.Domain` depends only on `Claims.Models`. | Rules (state machine, authority) are pure and trivially testable. |
-| **DB entities (`Claims.Models`) and API/service DTOs (`Claims.Application/Dtos`) are separate types.** Controllers and service interfaces accept and return **DTOs only**; entities never leave the Application layer. Mapping happens only in `Application/Mapping`. | Database schema can change without breaking the API contract; no over-posting or accidental exposure of internal fields (e.g. `password_hash`, `version`). |
-| Migrations live only in `Claims.Infrastructure/Persistence/Migrations`, generated with `dotnet ef migrations add <Name> --project src/Claims.Infrastructure` (design-time factory, no startup project needed). Applied automatically in Development, by a migration step/job in production. | One reproducible, reviewable history of schema changes. |
-| Only `Claims.Infrastructure` references EF Core / Npgsql / S3 SDK. | Single place for I/O. |
-| `Program.cs` is the only Api file allowed to reference `Claims.Infrastructure` (to call `AddInfrastructure`). | Composition root. |
+| Controllers depend only on `Application` service interfaces and DTOs — **no `DbContext`, no repositories/ports, no EF Core, no `Infrastructure`, no entities or domain types**. | API layer is replaceable and testable; no business logic or data access leaks into HTTP code. |
+| A controller action = bind request → call **one** service method → map `Result<T>` to HTTP. No branching on business rules. | Use cases live in one place. |
+| `Application` depends on `Domain`, `Claims.Models` and its own ports only — **not on EF Core, ASP.NET Core, Infrastructure or the HTTP folders**. | Services are unit-testable with fakes; persistence can change. |
+| **`Claims.Models` (DB entities) is its own project with no project or package dependencies** — no EF Core, no attributes. Mapping lives in `Infrastructure/Persistence/Configurations`. | Code-first: the schema is defined in one place and migrations are generated from it. |
+| `Domain` depends only on `Claims.Models`. | Rules (state machine, authority) are pure and trivially testable. |
+| `Infrastructure` implements ports and never uses controllers or HTTP helpers. | Dependencies point inwards. |
+| **DB entities and DTOs are separate types.** Controllers and service interfaces accept and return **DTOs only**. Mapping happens only in `Application/Mapping`. List screens use read-side query ports that return flat rows, mapped to DTOs by the service. | Schema can change without breaking the API contract; no over-posting or accidental exposure of internal fields. |
+| Migrations live only in `Infrastructure/Persistence/Migrations`, generated with `dotnet ef migrations add <Name> --project src/Claims.Api --output-dir Infrastructure/Persistence/Migrations`. Applied automatically in Development, by a migration step/job in production. | One reproducible, reviewable history of schema changes. |
+| `Program.cs` is the only HTTP-side file allowed to reference `Infrastructure` (to call `AddInfrastructure`). | Composition root. |
 
 **Use case flow (example: change status)**
 
@@ -202,7 +176,7 @@ maps the `Claim` entity to a `ClaimDetailDto` → returns `Result<ClaimDetailDto
 Expected business failures travel as `Result<T>` errors; exceptions are reserved for the unexpected and
 are turned into `500` ProblemDetails by middleware.
 
-Module folders (Claims, Financials, Documents, Partners, …) in Application/Domain are the seams along which
+Module folders (Claims, Reserves, Documents, Partners, …) in Application/Domain are the seams along which
 the monolith would be split later (e.g. Partners → its own service behind a message queue).
 
 ### 2.4 Frontend layout

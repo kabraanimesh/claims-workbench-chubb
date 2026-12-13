@@ -151,6 +151,21 @@ HTTP via `ResultExtensions`. Each service method gets unit tests with fake repos
   - an adjuster can't read another market's claim
 
 **Done when** Swagger shows the contract and you can log in, list, open and transition a claim.
+
+**As built (deviations):**
+- **Restructured to one backend project** at the user's request ([ADR 0014](adr/0014-single-backend-project.md)):
+  Application/Domain/Infrastructure are folders of `Claims.Api`; `Claims.Models` and the `Claims.Worker` host stay
+  separate. Architecture tests now enforce the layering by namespace. Unit tests merged into `Claims.UnitTests`.
+  Folder references to `Claims.Application`/`Claims.Infrastructure` in later phases mean those folders.
+- Read side: list screens use query ports (`IClaimQueries`, `ITimelineQueries`) returning flat rows from one SQL
+  projection; write side uses repositories returning aggregates.
+- Caseload response also returns tab counts; claim detail includes pending reserve changes (supervisors need
+  their ids before the phase 5 reserves endpoint exists). Notes are allowed for anyone who can read the claim;
+  transitions only for the assigned adjuster. Other markets' claims return 404, not 403.
+- `Idempotency-Key` moves to phase 6/7 with the endpoints that need it (uploads, messages).
+- Hand-written validators instead of FluentValidation (one less dependency for a handful of rules).
+- Added: login rate limiting, timing-safe login for unknown users, secure-by-default authorization (fallback
+  policy), `contracts/openapi.json` guarded by a drift test, worker composition test.
 **Commits**: `feat(api): auth and cross-cutting middleware`, `feat(api): caseload and claim detail`,
 `feat(api): status transitions with ETag`, `test(api): integration tests`, `chore(contracts): export openapi`.
 

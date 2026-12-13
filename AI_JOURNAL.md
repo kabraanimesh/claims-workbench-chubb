@@ -112,6 +112,33 @@ asked, what it proposed, what I accepted, and where I overrode or corrected it �
   services; outbox enqueued explicitly via `IOutbox` instead of interceptor-collected domain events; audit hash
   chain deferred (columns exist); seeded documents moved to phase 6 with blob storage.
 
+## Session 4 — 2026-12-14 · Phase 2: core API, then one backend project
+
+- **Asked:** Start phase 2. Mid-phase: **"instead of creating multiple projects per claims.*, create one project
+  only for apis and all"** — a reversal of my earlier six-project split. I asked four clarifying questions
+  instead of guessing; the user chose: keep `Claims.Models` separate, keep a thin `Claims.Worker` host, enforce
+  layering with namespace-based architecture tests, commit after restructuring.
+- **AI did:** JWT login + `/me`, caseload (tabs with counts, filters, search, sort, paging), claim detail with
+  allowed transitions + ETag, transitions with `If-Match` (428/412), notes, audit-backed timeline with keyset
+  paging, supervisor approve/reject; correlation ids, ProblemDetails, health checks, Serilog, login rate limit;
+  committed OpenAPI contract + generated frontend types. Then folded Application/Domain/Infrastructure into
+  `Claims.Api` (ADR 0014) and rewrote the architecture tests by namespace.
+- **Verified rather than assumed:**
+  - With one project the compiler no longer keeps layers apart, so I re-proved the architecture tests: a probe
+    controller using `ClaimsDbContext` and a domain class using a service broke 4 rules; probes removed.
+  - Smoke-ran the restructured API **and** worker, not just the tests — which caught the next bug.
+- **Caught (AI's own bugs):**
+  - The worker crashed on start: `AddApplication()` now registered the login service, which needs a JWT issuer
+    only the API has. Tests never built the worker host. Fixed (worker composes persistence + its own handlers
+    only) and added a test that builds the worker with DI validation — proven to fail on the original bug.
+  - Error responses went out as `application/json`: a controller-level `[Produces]` overrode
+    `application/problem+json`. Caught by an integration test asserting the content type.
+  - Supervisors had no way to learn a pending reserve change's id before phase 5 → claim detail now lists
+    pending changes (the adjuster's "pending with supervisor" banner needs it anyway).
+- **Supply chain:** NuGet flagged high-severity advisories: Serilog.AspNetCore 11 dragged in .NET 11
+  System.Text.Json 11.0.0, and JwtBearer pulled Microsoft.Bcl.Cryptography 10.0.2. Pinned Serilog to its 10.x line
+  and lifted Bcl.Cryptography to 10.0.16 rather than suppressing the warnings.
+
 ---
 
 ## Reflections

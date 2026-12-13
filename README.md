@@ -4,14 +4,14 @@ A unified workbench for motor and property **claims adjusters**: manage a caselo
 through their lifecycle, manage reserves (outstanding liability), attach documents and communicate with
 partner repairers.
 
-> Status: **Phase 1 — data model, domain rules and seed data.** See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md).
+> Status: **Phase 2 — core API** (auth, caseload, claim detail, transitions, notes, timeline, supervisor reserve decisions). See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md).
 
 ## Stack
 
 | Layer | Choice | Decision record |
 |---|---|---|
 | Frontend | React + TypeScript + Vite, TanStack Query, MUI + DataGrid | [ADR 0003](docs/adr/0003-frontend-react-tanstack-query.md), [ADR 0004](docs/adr/0004-ui-library-mui.md) |
-| Backend | ASP.NET Core (.NET 10), Controller → Service → Repository | [ADR 0002](docs/adr/0002-backend-dotnet.md), [ADR 0013](docs/adr/0013-controller-service-layering.md) |
+| Backend | ASP.NET Core (.NET 10), one project, Controller → Service → Repository folders | [ADR 0002](docs/adr/0002-backend-dotnet.md), [ADR 0013](docs/adr/0013-controller-service-layering.md), [ADR 0014](docs/adr/0014-single-backend-project.md) |
 | Async | Separate worker process, transactional outbox | [ADR 0001](docs/adr/0001-modular-monolith-and-separate-worker.md), [ADR 0006](docs/adr/0006-transactional-outbox.md) |
 | Database | PostgreSQL 17 (EF Core code-first) | [ADR 0005](docs/adr/0005-database-postgresql.md) |
 | Documents | S3-compatible object storage (MinIO locally) | [ADR 0008](docs/adr/0008-object-storage-for-documents.md) |
@@ -45,7 +45,9 @@ npm run dev
 | Service | URL |
 |---|---|
 | Frontend | http://localhost:5173 |
-| API / Swagger | _added in phase 2_ |
+| API | http://localhost:5080/api/v1 |
+| Swagger UI | http://localhost:5080/swagger (sign in via `POST /api/v1/auth/login`, then **Authorize** with the token) |
+| Health | http://localhost:5080/health/live · /health/ready |
 | MinIO console | http://localhost:9001 |
 
 ### Seed data
@@ -70,12 +72,12 @@ docker compose exec postgres psql -U claims_owner -d postgres -c "DROP DATABASE 
 
 ### Database changes
 
-Entities live in `backend/src/Claims.Models`; mappings in `Claims.Infrastructure/Persistence/Configurations`.
+Entities live in `backend/src/Claims.Models`; mappings in `backend/src/Claims.Api/Infrastructure/Persistence/Configurations`.
 After changing either:
 
 ```bash
 cd backend
-dotnet tool run dotnet-ef migrations add <Name> --project src/Claims.Infrastructure --output-dir Persistence/Migrations
+dotnet tool run dotnet-ef migrations add <Name> --project src/Claims.Api --output-dir Infrastructure/Persistence/Migrations
 ```
 
 A test fails if the model and the migrations drift apart. Objects EF can't model (partitioned append-only
@@ -91,10 +93,18 @@ dotnet test backend/ClaimsWorkbench.slnx   # integration tests start a throwaway
 cd frontend && npm test
 ```
 
+The API contract is committed as `contracts/openapi.json`; a test fails if the API drifts from it. After an
+intended API change:
+
+```bash
+cd backend && UPDATE_CONTRACT=1 dotnet test --filter OpenApiContract
+cd ../frontend && npm run gen:api   # regenerates src/api/schema.d.ts
+```
+
 ## Repository layout
 
 ```
-backend/     .NET solution (Api, Application, Models, Domain, Infrastructure, Worker + tests)
+backend/     .NET solution: Claims.Api (whole backend, layers as folders), Claims.Models (entities), Claims.Worker (host) + tests
 frontend/    React SPA
 contracts/   Committed OpenAPI contract (generated from the API)
 docs/        Design, implementation plan, ADRs

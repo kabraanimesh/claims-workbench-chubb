@@ -10,8 +10,7 @@ checks) and must not block adjusters or depend on external partners being availa
 ## Decision
 - One deployable **API** (`Claims.Api`) organised internally into modules (Claims, Financials, Documents,
   Partners, Audit, Notifications).
-- One deployable **worker** (`Claims.Worker`) in the same solution, sharing `Claims.Models`, `Claims.Domain`,
-  `Claims.Application` and `Claims.Infrastructure` (layering in [0013](0013-controller-service-layering.md)), run as its **own process** so it scales and restarts independently of the API.
+- One deployable **worker** (`Claims.Worker`, a thin host over `Claims.Api` per [0014](0014-single-backend-project.md)) (layering in [0013](0013-controller-service-layering.md)), run as its **own process** so it scales and restarts independently of the API.
 
 ## Alternatives considered
 - **Microservices per module** — independent deployability is not needed yet; would add network calls,

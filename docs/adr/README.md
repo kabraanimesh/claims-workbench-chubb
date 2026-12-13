@@ -17,3 +17,4 @@ Lightweight ADRs: context → decision → alternatives → consequences. All ac
 | [0011](0011-reserve-authority-and-pending-with.md) | Reserve authority limits and the `pending_with` field |
 | [0012](0012-api-contract-openapi.md) | Code-first OpenAPI as the committed FE/BE contract |
 | [0013](0013-controller-service-layering.md) | Controller → Service → Repository layering; controllers never touch the DB |
+| [0014](0014-single-backend-project.md) | One backend project with layers as folders (Models and Worker stay separate) |

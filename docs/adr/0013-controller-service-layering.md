@@ -1,6 +1,6 @@
 # ADR 0013 — Controller → Service → Repository layering
 
-**Status:** Accepted
+**Status:** Accepted — project split amended by [0014](0014-single-backend-project.md): the layers below are now folders of `Claims.Api`; the rules are unchanged.
 
 ## Context
 Use cases (status change, reserve change, upload, messaging) must be reusable by both the API and the worker,
