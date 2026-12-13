@@ -1,0 +1,9 @@
+root = false
+
+[*.cs]
+indent_style = space
+indent_size = 4
+
+# Test names use underscores (Given_When_Then style) by convention.
+[tests/**.cs]
+dotnet_diagnostic.CA1707.severity = none

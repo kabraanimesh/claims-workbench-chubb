@@ -1,0 +1,97 @@
+# AI Working Journal
+
+Running log of how AI (Claude Code, model Claude Opus 5.5) was used on the Claims Workbench: what was
+asked, what it proposed, what I accepted, and where I overrode or corrected it — with reasoning.
+
+> Format per entry: **Asked** · **AI proposed** · **Decision** (accepted / modified / overridden) · **Why**
+
+---
+
+## Session 1 — 2026-12-13 · Problem decomposition & technology decisions
+
+### 1. Initial decomposition
+- **Asked:** Read the brief; propose frontend, backend, database, workflows, screens and data model. No code yet.
+- **AI proposed:** .NET 10 + React/TS + **SQLite**, 8-state claim lifecycle, 6 adjuster workflows, 2 main
+  screens + modals, ~13-table data model, header-based mock user, MailHog for email.
+- **Decision:** Used as a starting point only; I asked to go through each decision one by one.
+
+### 2. Frontend state management — accepted with my reasoning
+- **AI proposed:** React + TS + Vite with TanStack Query.
+- **Decision:** Accepted. Explicitly **rejected Redux**: everything the adjuster sees comes from the backend,
+  so a client store would duplicate server state. TanStack Query for server state; URL/local state for UI.
+
+### 3. Database — overridden (SQLite → PostgreSQL)
+- **AI proposed:** SQLite for zero-install reviewer experience, Postgres as "production target".
+- **Decision:** **Overridden.** The tool should be designed as production-ready. PostgreSQL: relational,
+  JSONB for text-heavy/variable data, pgvector option later, outbox + audit log in the same transactional
+  store, LISTEN/NOTIFY to wake the consumer.
+- **AI pushback I accepted:** LISTEN/NOTIFY only as a wake-up hint (lost when no listener, ~8 KB payload,
+  breaks with PgBouncer transaction pooling) — outbox table stays source of truth with polling fallback and
+  `SKIP LOCKED`. Document binaries must not live in Postgres (hurts backups/HA). pgvector deferred (YAGNI).
+  Audit hash chain per claim rather than global (global chain serialises all writes).
+
+### 4. Document storage & cloud — my call
+- Blobs in object storage (Azure Blob or S3), metadata in Postgres. **Cloud-agnostic**, MinIO locally
+  (AI had recommended Azure).
+
+### 5. Async processing — my call
+- Monolith (no microservice need yet) with a **separate worker process** so it scales independently.
+  Future: Service Bus / SQS behind the same outbox.
+
+### 6. Authentication — modified
+- **AI proposed:** Keycloak locally or a JWT-shaped mock.
+- **Decision:** Skip real IdP — not assessed. Simple username/password → JWT; production path is an identity
+  service (Keycloak/Zitadel) with SSO via OIDC/SAML.
+
+### 7. Reserve authority & supervisor — modified scope
+- Over-limit reserve changes flag to the supervisor and **leave the adjuster's pending list** (AI suggested a
+  separate `pending_with` field rather than a lifecycle status — accepted).
+- I later **cut supervisor screens** from scope; adjuster sees "pending with supervisor", approvals via API only.
+
+### 8. Repairer communication — my call
+- Async via outbox only, independent of the portal; every message logged with visible delivery status.
+
+### 9. Claim intake — my call
+- Seeded data (hundreds of varied claims). Real claims will come from external portals/APIs or another DB.
+
+### 10. Mail delivery — overridden (MailHog → stub)
+- **AI proposed:** SMTP to MailHog locally.
+- **Decision:** **Overridden** — stub channel that only marks mail/notifications as sent. AI added a
+  configurable failure rate so retries/failures can still be demonstrated.
+
+### 11. Backend structure — my requirements
+- Controller → Service layering; **controllers never talk to the database**. AI added NetArchTest
+  architecture tests so the rule is enforced, not just documented.
+- DB entities in a **separate project (`Claims.Models`)** for a clean code-first migration workflow.
+  AI first interpreted "separate folder" as a folder inside Domain — corrected to a project. Request/response
+  types named **DTOs** to avoid two meanings of "Models".
+
+### 12. Planning output
+- AI produced DESIGN.md, 13 ADRs and IMPLEMENTATION_PLAN.md.
+- **Caught:** AI's own estimate showed phases 0–8 already fill the 5h cap, so dashboards/notifications sit
+  beyond a cut line — prioritising core adjuster screens first was my explicit instruction.
+
+---
+
+## Session 2 — 2026-12-13 · Phase 0: scaffolding
+
+- **Asked:** Start phase 0 per the plan.
+- **AI did:** git repo, `.gitignore` (assessment `.docx` excluded), Docker Compose (Postgres 17, MinIO + bucket
+  init), .NET 10 solution with the agreed layered projects and references, `dotnet-ef` as a local tool,
+  architecture tests, Vite React-TS app with MUI / TanStack Query / React Router / RHF / Zod / Vitest / MSW.
+- **Caught during scaffolding (AI):**
+  - `dotnet tool install dotnet-ef` pulled **v11** while projects target .NET 10 / EF Core 10 → pinned to 10.x.
+  - Vite template ships **TypeScript 7**; `openapi-typescript` (our contract → types generator) needs the
+    TS 5 compiler JS API, which TS 7's native port doesn't expose → pinned TypeScript 5.9 rather than forcing
+    `--legacy-peer-deps`.
+  - The template's tsconfig had **no `strict: true`** because TS 7 defaults it on — after pinning TS 5 strict
+    mode would have silently been off. Added explicitly (plus `noUncheckedIndexedAccess`).
+- **Verification, not trust:** architecture tests were proven to bite by adding a throwaway controller that
+  referenced Infrastructure — 2 rules failed as expected; probe deleted, 8/8 pass.
+- Smoke run: API serves OpenAPI, worker starts, Vite serves the shell and proxies `/api` to the API.
+
+---
+
+## Reflections
+
+_(to be completed at the end: AI's impact on pace and quality, where it was wrong, what I'd do differently)_

@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Claims.Api/Claims.Api.csproj" />
+    <Project Path="src/Claims.Application/Claims.Application.csproj" />
+    <Project Path="src/Claims.Domain/Claims.Domain.csproj" />
+    <Project Path="src/Claims.Infrastructure/Claims.Infrastructure.csproj" />
+    <Project Path="src/Claims.Models/Claims.Models.csproj" />
+    <Project Path="src/Claims.Worker/Claims.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Claims.Api.IntegrationTests/Claims.Api.IntegrationTests.csproj" />
+    <Project Path="tests/Claims.Application.Tests/Claims.Application.Tests.csproj" />
+    <Project Path="tests/Claims.Architecture.Tests/Claims.Architecture.Tests.csproj" />
+    <Project Path="tests/Claims.Domain.Tests/Claims.Domain.Tests.csproj" />
+  </Folder>
+</Solution>
