@@ -41,6 +41,7 @@ public static class DependencyInjection
         services.AddScoped<IOutbox, EfOutbox>();
         services.AddScoped<IClaimRepository, ClaimRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IDocumentRepository, DocumentRepository>();
         services.AddScoped<IClaimQueries, ClaimQueries>();
         services.AddScoped<ITimelineQueries, TimelineQueries>();
         services.AddSingleton<IPasswordVerifier, PasswordVerifier>();

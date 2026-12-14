@@ -140,6 +140,18 @@ internal sealed class ClaimQueries(ClaimsDbContext db) : IClaimQueries
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
+    public async Task<IReadOnlyList<DocumentRow>> GetDocumentsAsync(Guid claimId, DocumentCategory? category, int take, CancellationToken cancellationToken) =>
+        await (
+            from d in db.Documents.AsNoTracking()
+            where d.ClaimId == claimId && (category == null || d.Category == category)
+            join uploader in db.Users on d.UploadedById equals uploader.Id
+            orderby d.UploadedAt descending, d.Id descending
+            select new DocumentRow(d.Id, d.ClaimId, d.Category, d.FileName, d.ContentType, d.SizeBytes, d.Sha256, d.Status,
+                d.UploadedById, uploader.DisplayName, d.UploadedAt))
+            .Take(take)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
     public async Task<IReadOnlyList<ReserveLedgerRow>> GetReserveLedgerAsync(Guid claimId, int take, CancellationToken cancellationToken) =>
         await (
             from r in db.ReserveTransactions.AsNoTracking()

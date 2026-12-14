@@ -50,6 +50,10 @@ public sealed record ReserveLedgerRow(
     Guid RequestedById, string RequestedByName, DateTimeOffset RequestedAt, Guid? DecidedById, string? DecidedByName,
     DateTimeOffset? DecidedAt, string? DecisionNote);
 
+public sealed record DocumentRow(
+    Guid Id, Guid ClaimId, DocumentCategory Category, string FileName, string ContentType, long SizeBytes, string Sha256,
+    DocumentStatus Status, Guid UploadedById, string UploadedByName, DateTimeOffset UploadedAt);
+
 public sealed record NoteRow(Guid Id, Guid ClaimId, string Body, Guid CreatedById, string CreatedByName, DateTimeOffset CreatedAt);
 
 public interface IClaimQueries
@@ -58,6 +62,9 @@ public interface IClaimQueries
 
     /// <summary>The claim's notes, newest first.</summary>
     Task<IReadOnlyList<NoteRow>> GetNotesAsync(Guid claimId, int take, CancellationToken cancellationToken);
+
+    /// <summary>The claim's documents, newest first, optionally one category.</summary>
+    Task<IReadOnlyList<DocumentRow>> GetDocumentsAsync(Guid claimId, DocumentCategory? category, int take, CancellationToken cancellationToken);
 
     /// <summary>The claim's reserve ledger, newest first, with requester and decider names.</summary>
     Task<IReadOnlyList<ReserveLedgerRow>> GetReserveLedgerAsync(Guid claimId, int take, CancellationToken cancellationToken);

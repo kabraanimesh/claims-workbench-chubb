@@ -66,6 +66,49 @@ internal sealed class NoQueries : IClaimQueries
 
     public Task<IReadOnlyList<ReserveLedgerRow>> GetReserveLedgerAsync(Guid claimId, int take, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
+
+    public Task<IReadOnlyList<DocumentRow>> GetDocumentsAsync(Guid claimId, DocumentCategory? category, int take, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+}
+
+internal sealed class InMemoryDocuments : IDocumentRepository
+{
+    public List<Document> Items { get; } = [];
+
+    public Task<Document?> GetAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Items.SingleOrDefault(d => d.Id == id));
+
+    public Task<Document?> FindByIdempotencyKeyAsync(string idempotencyKey, CancellationToken cancellationToken) =>
+        Task.FromResult(Items.SingleOrDefault(d => d.IdempotencyKey == idempotencyKey));
+
+    public void Add(Document document) => Items.Add(document);
+}
+
+/// <summary>Object storage in a dictionary, with a record of deletions and the links it handed out.</summary>
+internal sealed class FakeBlobStorage : IBlobStorage
+{
+    public Dictionary<string, byte[]> Blobs { get; } = [];
+    public List<string> Deleted { get; } = [];
+    public List<(string Key, bool Inline)> Links { get; } = [];
+
+    public async Task PutAsync(string key, Stream content, long length, string contentType, CancellationToken cancellationToken)
+    {
+        using var copy = new MemoryStream();
+        await content.CopyToAsync(copy, cancellationToken);
+        Blobs[key] = copy.ToArray();
+    }
+
+    public Task DeleteAsync(string key, CancellationToken cancellationToken)
+    {
+        Blobs.Remove(key);
+        Deleted.Add(key);
+        return Task.CompletedTask;
+    }
+
+    public Task<Uri> GetDownloadUrlAsync(string key, string fileName, string contentType, bool inline, TimeSpan lifetime)
+    {
+        Links.Add((key, inline));
+        return Task.FromResult(new Uri($"https://storage.test/{key}?inline={inline}"));
+    }
 }
 
 internal sealed class InMemoryClaims(params Claim[] claims) : IClaimRepository

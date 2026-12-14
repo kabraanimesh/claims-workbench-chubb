@@ -12,6 +12,15 @@ public interface IUserRepository
     Task<User?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
 }
 
+public interface IDocumentRepository
+{
+    Task<Document?> GetAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<Document?> FindByIdempotencyKeyAsync(string idempotencyKey, CancellationToken cancellationToken);
+
+    void Add(Document document);
+}
+
 /// <summary>Who may see and work a claim — enough to authorise without loading the aggregate.</summary>
 public sealed record ClaimAccessInfo(Guid ClaimId, string MarketCode, Guid AssignedAdjusterId, Guid? SupervisorId);
 

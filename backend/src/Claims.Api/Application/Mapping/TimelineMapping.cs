@@ -51,6 +51,7 @@ internal static class TimelineMapping
         "RepairerMessageDelivered" => "Message delivered to repairer",
         "RepairerMessageFailed" => "Message delivery failed",
         "RepairerMessageReceived" => $"Reply from repairer: {Get(after, "Subject")}",
+        "DocumentUploaded" => $"Document uploaded: {Get(after, "FileName")}",
         "NoteAdded" => "Note added",
         _ => Humanize(action),
     };
