@@ -4,10 +4,14 @@ import { afterAll, afterEach, beforeAll } from 'vitest'
 import { session } from '@/auth/session'
 import { server } from '@/test/server'
 
-// Screens are lazy-loaded; the first import of the data grid in a test file can take a few seconds.
-configure({ asyncUtilTimeout: 5_000 })
+// Screens are lazy-loaded routes. Load them once up front, so the cold transform of the data grid (seconds on
+// a busy machine) is paid here rather than inside a findBy timeout.
+configure({ asyncUtilTimeout: 3_000 })
 
-beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+beforeAll(async () => {
+  server.listen({ onUnhandledFrame: 'error' })
+  await Promise.all([import('@/features/caseload/CaseloadPage'), import('@/features/claim/ClaimPage')])
+}, 60_000)
 
 afterEach(() => {
   cleanup()
