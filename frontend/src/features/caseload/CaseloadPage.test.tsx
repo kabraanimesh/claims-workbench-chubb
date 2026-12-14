@@ -60,7 +60,8 @@ describe('caseload', () => {
     const queries = serveCaseload(() => caseloadPage([claim()]))
     renderApp('/claims?view=All&status=InReview&sla=Breached&q=smith&sort=Outstanding&dir=Desc&page=2')
 
-    await screen.findByRole('grid')
+    // The grid shows (loading) before the request goes out, so wait for the request itself.
+    await waitFor(() => expect(queries).toHaveLength(1))
     const query = queries[0]
     expect(query?.get('View')).toBe('All')
     expect(query?.getAll('Status')).toEqual(['InReview'])
