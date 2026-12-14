@@ -1,4 +1,4 @@
-import type { CaseloadView, ClaimPriority, ClaimStatus, LineOfBusiness, LossCause, PartyRole, PendingWith, SlaState } from '@/api/types'
+import type { CaseloadView, ClaimPriority, ClaimStatus, LineOfBusiness, LossCause, PartyRole, PendingWith, ReserveCategory, ReserveStatus, SlaState } from '@/api/types'
 
 // Display labels for contract enums. Records keyed by the union make a new enum value a compile error here.
 export const statusLabels: Record<ClaimStatus, string> = {
@@ -66,4 +66,18 @@ export const waitingOnLabels: Record<PendingWith, string> = {
   Supervisor: 'Supervisor approval',
   Claimant: 'The claimant',
   Repairer: 'The repairer',
+}
+
+export const reserveCategoryLabels: Record<ReserveCategory, string> = {
+  OwnDamage: 'Own damage',
+  ThirdPartyProperty: 'Third-party property',
+  ThirdPartyInjury: 'Third-party injury',
+  PropertyDamage: 'Property damage',
+  Expenses: 'Expenses',
+}
+
+export const reserveStatusLabels: Record<ReserveStatus, string> = {
+  Approved: 'Approved',
+  PendingApproval: 'Awaiting supervisor',
+  Rejected: 'Rejected',
 }

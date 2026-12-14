@@ -9,16 +9,23 @@ import { Link as RouterLink, useLocation, useParams, useSearchParams } from 'rea
 import { ApiError } from '@/api/client'
 import { queryKeys } from '@/api/queryKeys'
 import { EmptyState } from '@/components/EmptyState'
+import { formatMoney } from '@/lib/format'
 import { ErrorState } from '@/components/ErrorState'
 import { ActivityTab } from '@/features/claim/ActivityTab'
 import { ChangeStatusDialog } from '@/features/claim/ChangeStatusDialog'
 import { ClaimHeader } from '@/features/claim/ClaimHeader'
 import { OverviewTab } from '@/features/claim/OverviewTab'
 import { useClaim, type VersionedClaim } from '@/features/claim/useClaim'
+import { AdjustReserveDialog } from '@/features/financials/AdjustReserveDialog'
+import { FinancialsTab, type ReserveNotice } from '@/features/financials/FinancialsTab'
+import { useReserveLedger } from '@/features/financials/useReserves'
+import type { ReserveCategory } from '@/api/types'
+import { reserveCategoryLabels } from '@/components/labels'
 
-// Financials, Documents and Repairer tabs join in phases 5–7.
+// Documents and Repairer tabs join in phases 6–7.
 const TABS = [
   { value: 'overview', label: 'Overview' },
+  { value: 'financials', label: 'Financials' },
   { value: 'activity', label: 'Activity' },
 ] as const
 
@@ -46,6 +53,10 @@ export function ClaimPage() {
   // Bumped by "Add note"; the note field focuses itself when it sees a new value — also after a tab switch,
   // which React Router renders as a transition, so a fixed delay would be a guess.
   const [noteFocusRequest, setNoteFocusRequest] = useState(0)
+  const [reserveDialog, setReserveDialog] = useState<{ base: VersionedClaim; category?: ReserveCategory } | null>(null)
+  const [reserveNotice, setReserveNotice] = useState<ReserveNotice | null>(null)
+  // Loaded with the page (cached), so the reserve dialog opens with categories and authority to hand.
+  const ledger = useReserveLedger(claimId)
 
   const selectTab = (value: TabValue) =>
     setSearchParams(value === 'overview' ? {} : { tab: value }, { replace: true, state: { caseloadSearch: backTo.slice('/claims'.length) || undefined } })
@@ -53,6 +64,18 @@ export function ClaimPage() {
   const addNote = () => {
     if (tab !== 'overview') selectTab('overview')
     setNoteFocusRequest((n) => n + 1)
+  }
+
+  const adjustReserve = (category?: ReserveCategory) => {
+    if (!claim.data) return
+    if (tab !== 'financials') selectTab('financials')
+    setReserveNotice(null)
+    setReserveDialog({ base: claim.data, category })
+  }
+
+  const reloadClaim = async () => {
+    await queryClient.invalidateQueries({ queryKey: queryKeys.claim(claimId), exact: true })
+    return queryClient.getQueryData<VersionedClaim>(queryKeys.claim(claimId))
   }
 
   if (claim.isPending) {
@@ -91,6 +114,7 @@ export function ClaimPage() {
         backTo={backTo}
         onChangeStatus={() => setStatusDialogFor(claim.data)}
         onAddNote={addNote}
+        onAdjustReserve={() => adjustReserve()}
       />
 
       <Tabs value={tab} onChange={(_event, value: TabValue) => selectTab(value)} sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
@@ -100,15 +124,37 @@ export function ClaimPage() {
       </Tabs>
 
       {tab === 'overview' && <OverviewTab claim={detail} noteFocusRequest={noteFocusRequest} />}
+      {tab === 'financials' && (
+        <FinancialsTab claim={detail} notice={reserveNotice} onDismissNotice={() => setReserveNotice(null)} onAdjust={adjustReserve} />
+      )}
       {tab === 'activity' && <ActivityTab claimId={detail.id} />}
 
       {statusDialogFor && (
         <ChangeStatusDialog
           current={statusDialogFor}
           onClose={() => setStatusDialogFor(null)}
-          onReload={async () => {
-            await queryClient.invalidateQueries({ queryKey: queryKeys.claim(claimId), exact: true })
-            return queryClient.getQueryData<VersionedClaim>(queryKeys.claim(claimId))
+          onReload={reloadClaim}
+        />
+      )}
+
+      {reserveDialog && ledger.data && (
+        <AdjustReserveDialog
+          current={reserveDialog.base}
+          ledger={ledger.data}
+          initialCategory={reserveDialog.category}
+          onReload={reloadClaim}
+          onClose={() => setReserveDialog(null)}
+          onDone={(result) => {
+            setReserveDialog(null)
+            const pending = result.claim.financials.pendingChanges.find((p) => p.id === result.id)
+            setReserveNotice(
+              result.status === 'PendingApproval'
+                ? {
+                    severity: 'info',
+                    message: `Sent to your supervisor for approval${pending ? `: ${reserveCategoryLabels[pending.category]} to ${formatMoney(pending.requestedAmount)}` : ''}. The claim waits on them until they decide.`,
+                  }
+                : { severity: 'success', message: 'Reserve updated.' },
+            )
           }}
         />
       )}

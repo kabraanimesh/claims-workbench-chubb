@@ -4,7 +4,7 @@ import type { Money } from '@/api/types'
 const LOCALE = 'en-GB'
 const moneyFormatters = new Map<string, Intl.NumberFormat>()
 
-/** Display only — amounts travel as decimal strings and are never used for arithmetic in the UI. */
+/** Display only. Amounts travel as decimal strings; the little arithmetic the UI does lives in lib/money. */
 export function formatMoney(money: Money): string {
   let formatter = moneyFormatters.get(money.currency)
   if (!formatter) {

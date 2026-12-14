@@ -17,6 +17,9 @@ function serveClaim(initial: ClaimDetail = claimDetail(), options: { notes?: Not
   server.use(
     http.get(url(), () => HttpResponse.json(state.claim, { headers: { ETag: etag() } })),
     http.get(url('/notes'), () => HttpResponse.json(state.notes)),
+    http.get(url('/reserves'), () =>
+      HttpResponse.json({ categories: ['OwnDamage', 'Expenses'], canChange: true, blockedReason: null, authorityLimit: { amount: '25000.00', currency: 'GBP' }, entries: [] }),
+    ),
     http.get(url('/timeline'), () => {
       state.timelineCalls += 1
       return HttpResponse.json(options.timeline ?? { items: [], nextCursor: null })

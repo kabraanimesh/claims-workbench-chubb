@@ -22,6 +22,7 @@ interface ClaimHeaderProps {
   backTo: string
   onChangeStatus: () => void
   onAddNote: () => void
+  onAdjustReserve: () => void
 }
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -64,8 +65,10 @@ function Banner({ claim }: { claim: ClaimDetail }) {
   return <Alert severity="success" icon={false}>{waitingOnLabels.Adjuster}: this claim needs your action.</Alert>
 }
 
-export function ClaimHeader({ claim, fetchedAt, backTo, onChangeStatus, onAddNote }: ClaimHeaderProps) {
+export function ClaimHeader({ claim, fetchedAt, backTo, onChangeStatus, onAddNote, onAdjustReserve }: ClaimHeaderProps) {
   const canChangeStatus = claim.canEdit && claim.allowedTransitions.some((t) => t.isAllowed)
+  // The API has the final word (ledger.canChange); closed and declined claims keep their reserves.
+  const canAdjustReserve = claim.canEdit && claim.status !== 'Closed' && claim.status !== 'Declined'
 
   return (
     <Paper
@@ -90,6 +93,11 @@ export function ClaimHeader({ claim, fetchedAt, backTo, onChangeStatus, onAddNot
         <Button variant="outlined" onClick={onAddNote}>
           Add note
         </Button>
+        {canAdjustReserve && (
+          <Button variant="outlined" onClick={onAdjustReserve}>
+            Adjust reserve
+          </Button>
+        )}
         <Button
           variant="contained"
           onClick={onChangeStatus}
