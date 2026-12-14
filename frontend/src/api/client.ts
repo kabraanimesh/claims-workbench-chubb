@@ -85,24 +85,69 @@ interface ProblemDetails {
 }
 
 async function toApiError(response: Response): Promise<ApiError> {
+  return problemToError(response.status, response.statusText, response.headers.get('Content-Type'), await response.text(), response.headers.get('X-Correlation-Id'))
+}
+
+function problemToError(status: number, statusText: string, contentType: string | null, body: string, correlationId: string | null): ApiError {
   let problem: ProblemDetails = {}
-  if (response.headers.get('Content-Type')?.includes('json')) {
+  if (contentType?.includes('json')) {
     try {
-      problem = (await response.json()) as ProblemDetails
+      problem = JSON.parse(body) as ProblemDetails
     } catch {
       // Not JSON after all: fall back to the status text below.
     }
   }
   const message =
-    response.status === 429
+    status === 429
       ? 'Too many attempts. Wait a minute and try again.'
-      : response.status >= 500
-        ? 'Something went wrong on our side. Try again in a moment.'
-        : (problem.detail ?? problem.title ?? (response.statusText || `Request failed (${response.status})`))
+      : status === 413
+        ? 'The file is too large to upload.'
+        : status >= 500
+          ? 'Something went wrong on our side. Try again in a moment.'
+          : (problem.detail ?? problem.title ?? (statusText || `Request failed (${status})`))
 
-  return new ApiError(response.status, message, {
+  return new ApiError(status, message, {
     code: problem.code,
     fieldErrors: problem.errors,
-    correlationId: problem.correlationId ?? response.headers.get('X-Correlation-Id') ?? undefined,
+    correlationId: problem.correlationId ?? correlationId ?? undefined,
+  })
+}
+
+interface UploadOptions {
+  /** Sent as Idempotency-Key: reuse it when retrying the same file so the server stores it once. */
+  idempotencyKey: string
+  onProgress?: (fraction: number) => void
+  signal?: AbortSignal
+}
+
+/**
+ * Multipart POST with upload progress, which fetch can't report. Same auth, errors and session handling as
+ * apiRequest; resolves with the parsed body and the HTTP status (201 new, 200 an idempotent replay).
+ */
+export function apiUpload<T>(path: string, form: FormData, options: UploadOptions): Promise<{ data: T; status: number }> {
+  return new Promise((resolve, reject) => {
+    const token = session.getToken()
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', new URL(BASE_PATH + path, window.location.origin))
+    xhr.setRequestHeader('Accept', 'application/json')
+    xhr.setRequestHeader('Idempotency-Key', options.idempotencyKey)
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`)
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) options.onProgress?.(event.loaded / event.total)
+    }
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        options.onProgress?.(1)
+        resolve({ data: JSON.parse(xhr.responseText) as T, status: xhr.status })
+        return
+      }
+      if (xhr.status === 401 && token) session.end('expired')
+      reject(problemToError(xhr.status, xhr.statusText, xhr.getResponseHeader('Content-Type'), xhr.responseText, xhr.getResponseHeader('X-Correlation-Id')))
+    }
+    xhr.onerror = () => reject(new ApiError(0, 'Cannot reach the server. Check your connection and try again.'))
+    xhr.onabort = () => reject(new DOMException('Upload cancelled', 'AbortError'))
+    options.signal?.addEventListener('abort', () => xhr.abort(), { once: true })
+    xhr.send(form)
   })
 }

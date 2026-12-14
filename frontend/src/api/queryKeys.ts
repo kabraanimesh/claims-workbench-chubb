@@ -10,5 +10,8 @@ export const queryKeys = {
   claim: (claimId: string) => ['claims', 'detail', claimId] as const,
   claimNotes: (claimId: string) => ['claims', 'detail', claimId, 'notes'] as const,
   claimTimeline: (claimId: string) => ['claims', 'detail', claimId, 'timeline'] as const,
+  /** Prefix of every document list of the claim (all categories). */
+  claimDocuments: (claimId: string) => ['claims', 'detail', claimId, 'documents'] as const,
+  claimDocumentList: (claimId: string, category: string | null) => ['claims', 'detail', claimId, 'documents', category ?? 'all'] as const,
   claimReserves: (claimId: string) => ['claims', 'detail', claimId, 'reserves'] as const,
 }

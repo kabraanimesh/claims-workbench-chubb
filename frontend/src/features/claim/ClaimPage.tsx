@@ -13,6 +13,7 @@ import { formatMoney } from '@/lib/format'
 import { ErrorState } from '@/components/ErrorState'
 import { ActivityTab } from '@/features/claim/ActivityTab'
 import { ChangeStatusDialog } from '@/features/claim/ChangeStatusDialog'
+import { DocumentsTab } from '@/features/documents/DocumentsTab'
 import { ClaimHeader } from '@/features/claim/ClaimHeader'
 import { OverviewTab } from '@/features/claim/OverviewTab'
 import { useClaim, type VersionedClaim } from '@/features/claim/useClaim'
@@ -22,10 +23,11 @@ import { useReserveLedger } from '@/features/financials/useReserves'
 import type { ReserveCategory } from '@/api/types'
 import { reserveCategoryLabels } from '@/components/labels'
 
-// Documents and Repairer tabs join in phases 6–7.
+// The Repairer tab joins in phase 7.
 const TABS = [
   { value: 'overview', label: 'Overview' },
   { value: 'financials', label: 'Financials' },
+  { value: 'documents', label: 'Documents' },
   { value: 'activity', label: 'Activity' },
 ] as const
 
@@ -127,6 +129,7 @@ export function ClaimPage() {
       {tab === 'financials' && (
         <FinancialsTab claim={detail} notice={reserveNotice} onDismissNotice={() => setReserveNotice(null)} onAdjust={adjustReserve} />
       )}
+      {tab === 'documents' && <DocumentsTab claim={detail} />}
       {tab === 'activity' && <ActivityTab claimId={detail.id} />}
 
       {statusDialogFor && (
