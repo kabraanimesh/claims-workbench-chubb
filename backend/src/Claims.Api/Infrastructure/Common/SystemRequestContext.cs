@@ -9,6 +9,7 @@ public sealed class SystemRequestContext : IRequestContext
     public Guid? UserId => null;
     public UserRole? Role => null;
     public string? MarketCode => null;
+    public string? DisplayName => "System";
     public string CorrelationId { get; } = Guid.NewGuid().ToString("N");
     public bool IsSystem => true;
 }

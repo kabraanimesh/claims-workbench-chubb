@@ -16,6 +16,8 @@ internal sealed class HttpRequestContext(IHttpContextAccessor accessor) : IReque
 
     public string? MarketCode => Principal?.FindFirstValue(JwtClaimNames.Market);
 
+    public string? DisplayName => Principal?.FindFirstValue(JwtClaimNames.Name);
+
     public string CorrelationId => accessor.HttpContext is { } context
         ? CorrelationIdMiddleware.Get(context)
         : _fallbackCorrelationId;

@@ -97,7 +97,11 @@ internal static class ClaimMapping
                 r.Reason, r.RequestedById, r.RequestedAt))
             .ToList());
 
-    public static NoteDto ToDto(ClaimNote note) => new(note.Id, note.ClaimId, note.Body, note.CreatedById, note.CreatedAt);
+    public static NoteDto ToDto(ClaimNote note, string authorName) =>
+        new(note.Id, note.ClaimId, note.Body, new UserSummaryDto(note.CreatedById, authorName), note.CreatedAt);
+
+    public static NoteDto ToDto(NoteRow row) =>
+        new(row.Id, row.ClaimId, row.Body, new UserSummaryDto(row.CreatedById, row.CreatedByName), row.CreatedAt);
 
     public static UserSummaryDto ToSummary(User user) => new(user.Id, user.DisplayName);
 }

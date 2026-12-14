@@ -139,11 +139,21 @@ public class ClaimsApiTests(PostgresFixture fixture)
     [Fact]
     public async Task Notes_are_added_and_show_on_the_timeline()
     {
-        var (client, _) = await fixture.SignInAsync("ie.adjuster2");
+        var (client, user) = await fixture.SignInAsync("ie.adjuster2");
         var claimId = (await (await client.GetAsync("/api/v1/claims?view=All&pageSize=1")).ReadAsync<CaseloadPageDto>()).Items[0].Id;
 
         var created = await client.PostJsonAsync($"/api/v1/claims/{claimId}/notes", new AddNoteRequestDto("Spoke to the garage."));
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var note = await created.ReadAsync<NoteDto>();
+        Assert.Equal(user.DisplayName, note.CreatedBy.DisplayName);
+
+        var notes = await (await client.GetAsync($"/api/v1/claims/{claimId}/notes")).ReadAsync<List<NoteDto>>();
+        Assert.Equal(note.Id, notes[0].Id);
+        Assert.Equal(user.DisplayName, notes[0].CreatedBy.DisplayName);
+        Assert.Equal(notes.OrderByDescending(n => n.CreatedAt), notes);
+
+        var (otherMarket, _) = await fixture.SignInAsync("gb.adjuster1");
+        Assert.Equal(HttpStatusCode.NotFound, (await otherMarket.GetAsync($"/api/v1/claims/{claimId}/notes")).StatusCode);
 
         var timeline = await (await client.GetAsync($"/api/v1/claims/{claimId}/timeline?limit=1")).ReadAsync<TimelinePageDto>();
         Assert.Equal("NoteAdded", Assert.Single(timeline.Items).Action);

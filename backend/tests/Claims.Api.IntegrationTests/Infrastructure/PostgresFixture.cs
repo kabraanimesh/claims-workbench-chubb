@@ -71,4 +71,5 @@ public sealed record TestRequestContext(Guid? UserId, UserRole? Role = UserRole.
 {
     public string CorrelationId { get; } = $"test-{Guid.NewGuid():N}";
     public bool IsSystem => UserId is null;
+    public string? DisplayName => null;
 }

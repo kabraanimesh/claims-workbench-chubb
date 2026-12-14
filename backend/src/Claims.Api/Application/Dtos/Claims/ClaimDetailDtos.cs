@@ -82,4 +82,4 @@ public sealed record TransitionRequestDto(ClaimStatus ToStatus, string? Reason);
 
 public sealed record AddNoteRequestDto(string Body);
 
-public sealed record NoteDto(Guid Id, Guid ClaimId, string Body, Guid CreatedById, DateTimeOffset CreatedAt);
+public sealed record NoteDto(Guid Id, Guid ClaimId, string Body, UserSummaryDto CreatedBy, DateTimeOffset CreatedAt);

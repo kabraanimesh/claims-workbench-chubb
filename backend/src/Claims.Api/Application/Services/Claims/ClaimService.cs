@@ -21,6 +21,8 @@ public interface IClaimService
     Task<Result<ClaimDetailDto>> TransitionAsync(Guid claimId, TransitionRequestDto request, int? expectedVersion, CancellationToken cancellationToken);
 
     Task<Result<NoteDto>> AddNoteAsync(Guid claimId, AddNoteRequestDto request, CancellationToken cancellationToken);
+
+    Task<Result<IReadOnlyList<NoteDto>>> GetNotesAsync(Guid claimId, CancellationToken cancellationToken);
 }
 
 internal sealed class ClaimService(
@@ -116,6 +118,20 @@ internal sealed class ClaimService(
         var note = new ClaimNote { ClaimId = claimId, Body = request.Body.Trim(), CreatedById = userId, CreatedAt = clock.UtcNow };
         claims.AddNote(note);
         await unitOfWork.SaveChangesAsync(new AuditInfo("NoteAdded"), cancellationToken).ConfigureAwait(false);
-        return ClaimMapping.ToDto(note);
+        return ClaimMapping.ToDto(note, caller.DisplayName ?? "Unknown user");
+    }
+
+    /// <summary>Notes are short and few per claim; the newest are what an adjuster reads.</summary>
+    public const int MaxNotes = 200;
+
+    public async Task<Result<IReadOnlyList<NoteDto>>> GetNotesAsync(Guid claimId, CancellationToken cancellationToken)
+    {
+        if (caller.UserId is null) return Error.Unauthorized("Sign in required.");
+
+        var access = await claims.GetAccessInfoAsync(claimId, cancellationToken).ConfigureAwait(false);
+        if (access is null || !ClaimAccess.CanRead(caller, access)) return Error.NotFound("Claim", claimId);
+
+        var rows = await queries.GetNotesAsync(claimId, MaxNotes, cancellationToken).ConfigureAwait(false);
+        return rows.Select(ClaimMapping.ToDto).ToList();
     }
 }

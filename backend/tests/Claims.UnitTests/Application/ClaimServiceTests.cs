@@ -173,6 +173,7 @@ public class ClaimServiceTests
 
         Assert.Equal(ErrorType.Validation, empty.Error!.Type);
         Assert.Equal("Called the policyholder.", added.Value.Body);
+        Assert.Equal(_adjuster.DisplayName, added.Value.CreatedBy.DisplayName);
         Assert.Equal("Called the policyholder.", Assert.Single(claims.AddedNotes).Body);
         Assert.Equal("NoteAdded", Assert.Single(_unitOfWork.Saves)!.Action);
     }
@@ -180,6 +181,9 @@ public class ClaimServiceTests
     private sealed class NotUsedQueries : IClaimQueries
     {
         public Task<CaseloadResult> GetCaseloadAsync(CaseloadCriteria criteria, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<NoteRow>> GetNotesAsync(Guid claimId, int take, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
     }
 }

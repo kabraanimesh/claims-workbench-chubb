@@ -45,9 +45,14 @@ public sealed record CaseloadCounts(int MyActions, int WaitingOnOthers, int All)
 
 public sealed record CaseloadResult(IReadOnlyList<CaseloadRow> Rows, int TotalCount, CaseloadCounts Counts);
 
+public sealed record NoteRow(Guid Id, Guid ClaimId, string Body, Guid CreatedById, string CreatedByName, DateTimeOffset CreatedAt);
+
 public interface IClaimQueries
 {
     Task<CaseloadResult> GetCaseloadAsync(CaseloadCriteria criteria, CancellationToken cancellationToken);
+
+    /// <summary>The claim's notes, newest first.</summary>
+    Task<IReadOnlyList<NoteRow>> GetNotesAsync(Guid claimId, int take, CancellationToken cancellationToken);
 }
 
 public sealed record TimelineCursor(DateTimeOffset OccurredAt, long Id);

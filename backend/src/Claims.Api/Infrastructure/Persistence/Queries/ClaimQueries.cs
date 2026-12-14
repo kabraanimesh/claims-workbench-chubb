@@ -129,6 +129,17 @@ internal sealed class ClaimQueries(ClaimsDbContext db) : IClaimQueries
             counts);
     }
 
+    public async Task<IReadOnlyList<NoteRow>> GetNotesAsync(Guid claimId, int take, CancellationToken cancellationToken) =>
+        await db.ClaimNotes
+            .AsNoTracking()
+            .Where(n => n.ClaimId == claimId)
+            .OrderByDescending(n => n.CreatedAt)
+            .ThenByDescending(n => n.Id)
+            .Take(take)
+            .Select(n => new NoteRow(n.Id, n.ClaimId, n.Body, n.CreatedById, n.CreatedBy!.DisplayName, n.CreatedAt))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
     private static IOrderedQueryable<T> Order<T, TKey>(IQueryable<T> source, Expression<Func<T, TKey>> key, bool descending) =>
         descending ? source.OrderByDescending(key) : source.OrderBy(key);
 

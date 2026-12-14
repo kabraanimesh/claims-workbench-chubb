@@ -48,6 +48,13 @@ public sealed class ClaimsController(IClaimService claims, ITimelineService time
     public async Task<ActionResult<NoteDto>> AddNote(Guid id, AddNoteRequestDto request, CancellationToken cancellationToken) =>
         this.ToActionResult(await claims.AddNoteAsync(id, request, cancellationToken), note => StatusCode(StatusCodes.Status201Created, note));
 
+    /// <summary>The claim's internal notes, newest first.</summary>
+    [HttpGet("{id:guid}/notes")]
+    [ProducesResponseType<IReadOnlyList<NoteDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<IReadOnlyList<NoteDto>>> Notes(Guid id, CancellationToken cancellationToken) =>
+        this.ToActionResult(await claims.GetNotesAsync(id, cancellationToken));
+
     /// <summary>Activity history from the audit log, newest first. Page with the returned cursor.</summary>
     [HttpGet("{id:guid}/timeline")]
     [ProducesResponseType<TimelinePageDto>(StatusCodes.Status200OK)]

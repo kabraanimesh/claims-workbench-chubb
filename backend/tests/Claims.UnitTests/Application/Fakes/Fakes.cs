@@ -10,10 +10,11 @@ internal sealed class FakeCaller : IRequestContext
     public Guid? UserId { get; set; }
     public UserRole? Role { get; set; }
     public string? MarketCode { get; set; }
+    public string? DisplayName { get; set; }
     public string CorrelationId { get; } = "test";
     public bool IsSystem => false;
 
-    public static FakeCaller As(User user) => new() { UserId = user.Id, Role = user.Role, MarketCode = user.MarketCode };
+    public static FakeCaller As(User user) => new() { UserId = user.Id, Role = user.Role, MarketCode = user.MarketCode, DisplayName = user.DisplayName };
 }
 
 internal sealed class FakeClock : IClock

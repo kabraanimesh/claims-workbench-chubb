@@ -11,6 +11,7 @@ public interface IRequestContext
     Guid? UserId { get; }
     UserRole? Role { get; }
     string? MarketCode { get; }
+    string? DisplayName { get; }
     string CorrelationId { get; }
     bool IsSystem { get; }
 }
