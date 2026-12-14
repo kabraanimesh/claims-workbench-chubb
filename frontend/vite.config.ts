@@ -13,7 +13,8 @@ export default defineConfig({
     port: 5173,
     // Same-origin calls in dev: /api → Claims.Api (no CORS needed locally).
     proxy: {
-      '/api': { target: 'http://localhost:5080', changeOrigin: true },
+      // API_URL lets a second copy of the app point at another API (e.g. a check run on another port).
+      '/api': { target: process.env.API_URL ?? 'http://localhost:5080', changeOrigin: true },
     },
   },
   test: {

@@ -1,3 +1,4 @@
+import type { AssignmentStatus, MessageStatus, RepairerSpecialism } from '@/api/types'
 import type { CaseloadView, ClaimPriority, ClaimStatus, DocumentCategory, LineOfBusiness, LossCause, PartyRole, PendingWith, ReserveCategory, ReserveStatus, SlaState } from '@/api/types'
 
 // Display labels for contract enums. Records keyed by the union make a new enum value a compile error here.
@@ -89,4 +90,25 @@ export const documentCategoryLabels: Record<DocumentCategory, string> = {
   PoliceReport: 'Police report',
   Correspondence: 'Correspondence',
   Other: 'Other',
+}
+
+export const assignmentStatusLabels: Record<AssignmentStatus, string> = {
+  Assigned: 'Assigned',
+  Accepted: 'Accepted',
+  InProgress: 'Repair in progress',
+  Completed: 'Completed',
+  Cancelled: 'Cancelled',
+}
+
+export const specialismLabels: Record<RepairerSpecialism, string> = {
+  Motor: 'Motor',
+  Property: 'Property',
+  Both: 'Motor and property',
+}
+
+export const messageStatusLabels: Record<MessageStatus, string> = {
+  Queued: 'Queued',
+  Sending: 'Sending',
+  Delivered: 'Delivered',
+  Failed: 'Failed',
 }

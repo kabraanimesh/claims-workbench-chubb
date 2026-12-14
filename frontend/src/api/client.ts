@@ -37,6 +37,8 @@ interface RequestOptions {
   /** The ETag of the version being changed (optimistic concurrency). */
   ifMatch?: string
   signal?: AbortSignal
+  /** Extra request headers, e.g. Idempotency-Key. */
+  headers?: Record<string, string>
   /** Don't send the token, and don't treat 401 as an expired session (e.g. login). */
   anonymous?: boolean
 }
@@ -47,6 +49,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   if (token) headers.set('Authorization', `Bearer ${token}`)
   if (options.body !== undefined) headers.set('Content-Type', 'application/json')
   if (options.ifMatch) headers.set('If-Match', options.ifMatch)
+  for (const [name, value] of Object.entries(options.headers ?? {})) headers.set(name, value)
 
   let response: Response
   try {
