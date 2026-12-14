@@ -28,4 +28,7 @@ public interface IClaimRepository
     Task<Guid?> FindClaimIdForReserveAsync(Guid reserveTransactionId, CancellationToken cancellationToken);
 
     void AddNote(ClaimNote note);
+
+    /// <summary>Appends a ledger row and bumps the claim's version, so the If-Match check covers the claim's reserves too.</summary>
+    void AddReserveChange(Claim claim, ReserveTransaction change);
 }

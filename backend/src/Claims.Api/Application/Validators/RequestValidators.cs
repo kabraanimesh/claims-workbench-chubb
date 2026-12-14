@@ -32,6 +32,17 @@ internal static class RequestValidators
         .Require(request.Body is null || request.Body.Length <= MaxNoteLength, "body", $"Notes are limited to {MaxNoteLength} characters.")
         .ToError();
 
+    public const decimal MaxReserve = 100_000_000m;
+
+    public static Error? Validate(ReserveChangeRequestDto request) => new ValidationErrors()
+        .Require(Enum.IsDefined(request.Category), "category", "Unknown reserve category.")
+        .Require(request.NewAmount >= 0, "newAmount", "A reserve cannot be negative.")
+        .Require(request.NewAmount <= MaxReserve, "newAmount", $"A reserve is limited to {MaxReserve:0}.")
+        .Require(decimal.Round(request.NewAmount, 2) == request.NewAmount, "newAmount", "Use at most two decimal places.")
+        .Require(!string.IsNullOrWhiteSpace(request.Reason), "reason", "Give a reason for the reserve change.")
+        .Require(request.Reason is null || request.Reason.Length <= MaxReasonLength, "reason", $"Reason is limited to {MaxReasonLength} characters.")
+        .ToError();
+
     public static Error? Validate(ReserveDecisionRequestDto request, bool noteRequired) => new ValidationErrors()
         .Require(!noteRequired || !string.IsNullOrWhiteSpace(request.Note), "note", "A note explaining the rejection is required.")
         .Require(request.Note is null || request.Note.Length <= MaxReasonLength, "note", $"Notes are limited to {MaxReasonLength} characters.")

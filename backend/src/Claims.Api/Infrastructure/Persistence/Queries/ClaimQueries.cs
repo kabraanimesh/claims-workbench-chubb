@@ -140,6 +140,22 @@ internal sealed class ClaimQueries(ClaimsDbContext db) : IClaimQueries
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
+    public async Task<IReadOnlyList<ReserveLedgerRow>> GetReserveLedgerAsync(Guid claimId, int take, CancellationToken cancellationToken) =>
+        await (
+            from r in db.ReserveTransactions.AsNoTracking()
+            where r.ClaimId == claimId
+            join requester in db.Users on r.RequestedById equals requester.Id
+            join decider in db.Users on r.DecidedById equals (Guid?)decider.Id into deciders
+            from decider in deciders.DefaultIfEmpty()
+            orderby r.RequestedAt descending, r.Id descending
+            select new ReserveLedgerRow(
+                r.Id, r.Category, r.AmountDelta, r.ResultingAmount, r.Currency, r.Status, r.Reason,
+                r.RequestedById, requester.DisplayName, r.RequestedAt,
+                r.DecidedById, decider == null ? null : decider.DisplayName, r.DecidedAt, r.DecisionNote))
+            .Take(take)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
     private static IOrderedQueryable<T> Order<T, TKey>(IQueryable<T> source, Expression<Func<T, TKey>> key, bool descending) =>
         descending ? source.OrderByDescending(key) : source.OrderBy(key);
 

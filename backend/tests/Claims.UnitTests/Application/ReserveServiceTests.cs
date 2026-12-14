@@ -26,7 +26,7 @@ public class ReserveServiceTests
     }
 
     private ReserveService Service(User caller) =>
-        new(new InMemoryClaims(_claim), new InMemoryUsers(_supervisor, _adjuster), _unitOfWork, _outbox, FakeCaller.As(caller), new FakeClock());
+        new(new InMemoryClaims(_claim), new NoQueries(), new InMemoryUsers(_supervisor, _adjuster), _unitOfWork, _outbox, FakeCaller.As(caller), new FakeClock());
 
     [Fact]
     public async Task Approving_hands_the_claim_back_to_the_adjuster()
@@ -64,7 +64,7 @@ public class ReserveServiceTests
     public async Task Another_teams_supervisor_does_not_see_the_request()
     {
         var other = TestData.Supervisor();
-        var service = new ReserveService(new InMemoryClaims(_claim), new InMemoryUsers(other), _unitOfWork, _outbox, FakeCaller.As(other), new FakeClock());
+        var service = new ReserveService(new InMemoryClaims(_claim), new NoQueries(), new InMemoryUsers(other), _unitOfWork, _outbox, FakeCaller.As(other), new FakeClock());
 
         var result = await service.ApproveAsync(_pending.Id, new ReserveDecisionRequestDto(null), default);
 

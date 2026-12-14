@@ -55,6 +55,19 @@ internal sealed class InMemoryUsers(params User[] users) : IUserRepository
         Task.FromResult(users.SingleOrDefault(u => u.Id == id));
 }
 
+/// <summary>Read-side port for services whose tested paths never query.</summary>
+internal sealed class NoQueries : IClaimQueries
+{
+    public Task<CaseloadResult> GetCaseloadAsync(CaseloadCriteria criteria, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<IReadOnlyList<NoteRow>> GetNotesAsync(Guid claimId, int take, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<IReadOnlyList<ReserveLedgerRow>> GetReserveLedgerAsync(Guid claimId, int take, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+}
+
 internal sealed class InMemoryClaims(params Claim[] claims) : IClaimRepository
 {
     public List<ClaimNote> AddedNotes { get; } = [];
@@ -70,6 +83,14 @@ internal sealed class InMemoryClaims(params Claim[] claims) : IClaimRepository
         Task.FromResult(claims.FirstOrDefault(c => c.ReserveTransactions.Any(r => r.Id == reserveTransactionId))?.Id);
 
     public void AddNote(ClaimNote note) => AddedNotes.Add(note);
+
+    public List<ReserveTransaction> AddedReserves { get; } = [];
+
+    public void AddReserveChange(Claim claim, ReserveTransaction change)
+    {
+        claim.ReserveTransactions.Add(change);
+        AddedReserves.Add(change);
+    }
 
     private Claim? Find(Guid id) => claims.SingleOrDefault(c => c.Id == id);
 }

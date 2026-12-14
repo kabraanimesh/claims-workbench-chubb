@@ -45,6 +45,11 @@ public sealed record CaseloadCounts(int MyActions, int WaitingOnOthers, int All)
 
 public sealed record CaseloadResult(IReadOnlyList<CaseloadRow> Rows, int TotalCount, CaseloadCounts Counts);
 
+public sealed record ReserveLedgerRow(
+    Guid Id, ReserveCategory Category, decimal AmountDelta, decimal ResultingAmount, string Currency, ReserveStatus Status, string Reason,
+    Guid RequestedById, string RequestedByName, DateTimeOffset RequestedAt, Guid? DecidedById, string? DecidedByName,
+    DateTimeOffset? DecidedAt, string? DecisionNote);
+
 public sealed record NoteRow(Guid Id, Guid ClaimId, string Body, Guid CreatedById, string CreatedByName, DateTimeOffset CreatedAt);
 
 public interface IClaimQueries
@@ -53,6 +58,9 @@ public interface IClaimQueries
 
     /// <summary>The claim's notes, newest first.</summary>
     Task<IReadOnlyList<NoteRow>> GetNotesAsync(Guid claimId, int take, CancellationToken cancellationToken);
+
+    /// <summary>The claim's reserve ledger, newest first, with requester and decider names.</summary>
+    Task<IReadOnlyList<ReserveLedgerRow>> GetReserveLedgerAsync(Guid claimId, int take, CancellationToken cancellationToken);
 }
 
 public sealed record TimelineCursor(DateTimeOffset OccurredAt, long Id);

@@ -39,4 +39,11 @@ internal sealed class ClaimRepository(ClaimsDbContext db) : IClaimRepository
 
     // Added through the DbSet: client-generated keys would otherwise be mistaken for existing rows.
     public void AddNote(ClaimNote note) => db.ClaimNotes.Add(note);
+
+    public void AddReserveChange(Claim claim, ReserveTransaction change)
+    {
+        db.ReserveTransactions.Add(change);
+        // A change within authority leaves the claim row itself untouched; mark it so its version still moves on.
+        db.Entry(claim).Property(c => c.Version).IsModified = true;
+    }
 }

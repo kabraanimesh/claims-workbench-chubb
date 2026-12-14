@@ -4,6 +4,8 @@ using System.Text.Json;
 using Claims.Api.IntegrationTests.Infrastructure;
 using Claims.Api.Application.Dtos.Auth;
 using Claims.Api.Application.Dtos.Claims;
+using Claims.Api.Application.Dtos.Common;
+using Claims.Api.Http;
 using Claims.Api.Application.Dtos.Reserves;
 using Claims.Api.Domain.Rules;
 using Claims.Models.Enums;
@@ -187,6 +189,81 @@ public class ClaimsApiTests(PostgresFixture fixture)
         Assert.Empty(after.Financials.PendingChanges);
         Assert.Equal(claim.Version + 1, after.Version);
     }
+
+    [Fact]
+    public async Task An_over_limit_reserve_waits_for_the_supervisor_and_comes_back_when_approved()
+    {
+        var (adjuster, user) = await fixture.SignInAsync("ie.adjuster1");
+        var mine = await (await adjuster.GetAsync("/api/v1/claims?view=MyActions&status=InReview&pageSize=100")).ReadAsync<CaseloadPageDto>();
+        var claimId = mine.Items.Last(c => !c.HasPendingReserve).Id;
+        var claimResponse = await adjuster.GetAsync($"/api/v1/claims/{claimId}");
+        var claim = await claimResponse.ReadAsync<ClaimDetailDto>();
+        var ledger = await (await adjuster.GetAsync($"/api/v1/claims/{claimId}/reserves")).ReadAsync<ReserveLedgerDto>();
+        Assert.True(ledger.CanChange);
+        Assert.Equal(user.ReserveAuthorityLimit, ledger.AuthorityLimit);
+
+        // Take the claim's total incurred 100 above the adjuster's limit through its first category.
+        var category = ledger.Categories[0];
+        var current = Money(claim.Financials.Categories.FirstOrDefault(c => c.Category == category)?.ApprovedReserve);
+        var newAmount = current + Money(ledger.AuthorityLimit) - Money(claim.Financials.ApprovedReserve) + 100m;
+        var url = $"/api/v1/claims/{claimId}/reserves";
+        var request = new ReserveChangeRequestDto(category, newAmount, "Engineer's report raised the estimate");
+
+        Assert.Equal(HttpStatusCode.PreconditionRequired, (await adjuster.PostJsonAsync(url, request)).StatusCode);
+        var response = await adjuster.PostJsonAsync(url, request, claimResponse.Headers.ETag!.Tag);
+        var result = await response.ReadAsync<ReserveChangeResultDto>();
+        Assert.Equal(ReserveStatus.PendingApproval, result.Status);
+        Assert.Equal(PendingWith.Supervisor, result.Claim.PendingWith);
+        Assert.Equal(claim.Version + 1, result.Claim.Version);
+        Assert.Equal(ETags.For(result.Claim.Version), response.Headers.ETag!.Tag);
+
+        var myActions = await (await adjuster.GetAsync("/api/v1/claims?view=MyActions&pageSize=100")).ReadAsync<CaseloadPageDto>();
+        var waiting = await (await adjuster.GetAsync("/api/v1/claims?view=WaitingOnOthers&pageSize=100")).ReadAsync<CaseloadPageDto>();
+        Assert.DoesNotContain(myActions.Items, c => c.Id == claimId);
+        Assert.Contains(waiting.Items, c => c.Id == claimId);
+
+        var (supervisor, boss) = await fixture.SignInAsync("sup.uki");
+        await (await supervisor.PostJsonAsync($"/api/v1/reserves/{result.Id}/approve", new ReserveDecisionRequestDto("Report checked"))).ReadAsync<ReserveDecisionDto>();
+
+        var back = await (await adjuster.GetAsync("/api/v1/claims?view=MyActions&pageSize=100")).ReadAsync<CaseloadPageDto>();
+        Assert.Contains(back.Items, c => c.Id == claimId);
+        var entry = (await (await adjuster.GetAsync(url)).ReadAsync<ReserveLedgerDto>()).Entries[0];
+        Assert.Equal(result.Id, entry.Id);
+        Assert.Equal(ReserveStatus.Approved, entry.Status);
+        Assert.Equal(user.DisplayName, entry.RequestedBy.DisplayName);
+        Assert.Equal(boss.DisplayName, entry.DecidedBy!.DisplayName);
+        Assert.Equal("Report checked", entry.DecisionNote);
+    }
+
+    [Fact]
+    public async Task A_reserve_within_authority_is_approved_at_once_and_others_only_read_the_ledger()
+    {
+        var (adjuster, _) = await fixture.SignInAsync("ie.adjuster1");
+        var claimId = (await (await adjuster.GetAsync("/api/v1/claims?view=MyActions&status=InReview&pageSize=100")).ReadAsync<CaseloadPageDto>())
+            .Items.First(c => !c.HasPendingReserve).Id;
+        var claimResponse = await adjuster.GetAsync($"/api/v1/claims/{claimId}");
+        var claim = await claimResponse.ReadAsync<ClaimDetailDto>();
+        var category = claim.Financials.Categories.First(c => Money(c.ApprovedReserve) > Money(c.Paid) + 10m);
+        var url = $"/api/v1/claims/{claimId}/reserves";
+
+        var lowered = await (await adjuster.PostJsonAsync(url, new ReserveChangeRequestDto(category.Category, Money(category.ApprovedReserve) - 10m, "Estimate came in lower"),
+            claimResponse.Headers.ETag!.Tag)).ReadAsync<ReserveChangeResultDto>();
+        Assert.Equal(ReserveStatus.Approved, lowered.Status);
+        Assert.Equal(Money(claim.Financials.ApprovedReserve) - 10m, Money(lowered.Claim.Financials.ApprovedReserve));
+
+        var timeline = await (await adjuster.GetAsync($"/api/v1/claims/{claimId}/timeline?limit=1")).ReadAsync<TimelinePageDto>();
+        Assert.Equal("ReserveSet", timeline.Items[0].Action);
+
+        var (colleague, _) = await fixture.SignInAsync("ie.adjuster2");
+        var theirs = await (await colleague.GetAsync(url)).ReadAsync<ReserveLedgerDto>();
+        Assert.False(theirs.CanChange);
+        Assert.Null(theirs.AuthorityLimit);
+        var refused = await colleague.PostJsonAsync(url, new ReserveChangeRequestDto(category.Category, 1m, "x"), ETags.For(lowered.Claim.Version));
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+    }
+
+    private static decimal Money(MoneyDto? money) =>
+        money is null ? 0m : decimal.Parse(money.Amount, System.Globalization.CultureInfo.InvariantCulture);
 
     [Fact]
     public async Task Correlation_ids_are_echoed()

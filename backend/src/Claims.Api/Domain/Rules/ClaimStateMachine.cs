@@ -91,7 +91,7 @@ public static class ClaimStateMachine
             ? new DomainError("claim.close.outstanding", $"Outstanding liability must be zero to close (currently {c.OutstandingTotal:0.00}).")
             : null;
 
-    /// <summary>Who must act next after entering a status.</summary>
-    private static PendingWith PendingWithAfter(ClaimStatus to) =>
+    /// <summary>Who must act next after entering a status (also where a claim goes back to after a supervisor decision).</summary>
+    public static PendingWith PendingWithAfter(ClaimStatus to) =>
         to == ClaimStatus.AwaitingInfo ? PendingWith.Claimant : PendingWith.Adjuster;
 }

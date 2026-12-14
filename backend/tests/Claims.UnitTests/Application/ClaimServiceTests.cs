@@ -21,7 +21,7 @@ public class ClaimServiceTests
     public ClaimServiceTests() => _adjuster = TestData.Adjuster(_supervisor);
 
     private ClaimService Service(FakeCaller caller, params Claim[] claims) =>
-        new(new InMemoryClaims(claims), new NotUsedQueries(), _unitOfWork, _outbox, caller, _clock);
+        new(new InMemoryClaims(claims), new NoQueries(), _unitOfWork, _outbox, caller, _clock);
 
     [Fact]
     public async Task Transition_without_if_match_is_rejected_as_428()
@@ -166,7 +166,7 @@ public class ClaimServiceTests
     {
         var claim = TestData.Claim(_adjuster);
         var claims = new InMemoryClaims(claim);
-        var service = new ClaimService(claims, new NotUsedQueries(), _unitOfWork, _outbox, FakeCaller.As(_adjuster), _clock);
+        var service = new ClaimService(claims, new NoQueries(), _unitOfWork, _outbox, FakeCaller.As(_adjuster), _clock);
 
         var empty = await service.AddNoteAsync(claim.Id, new AddNoteRequestDto(" "), default);
         var added = await service.AddNoteAsync(claim.Id, new AddNoteRequestDto("  Called the policyholder. "), default);
@@ -178,12 +178,4 @@ public class ClaimServiceTests
         Assert.Equal("NoteAdded", Assert.Single(_unitOfWork.Saves)!.Action);
     }
 
-    private sealed class NotUsedQueries : IClaimQueries
-    {
-        public Task<CaseloadResult> GetCaseloadAsync(CaseloadCriteria criteria, CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
-
-        public Task<IReadOnlyList<NoteRow>> GetNotesAsync(Guid claimId, int take, CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
-    }
 }
