@@ -1,0 +1,44 @@
+import type { Money } from '@/api/types'
+
+// Fixed locale so every adjuster sees the same separators; the currency symbol follows the claim's market.
+const LOCALE = 'en-GB'
+const moneyFormatters = new Map<string, Intl.NumberFormat>()
+
+/** Display only — amounts travel as decimal strings and are never used for arithmetic in the UI. */
+export function formatMoney(money: Money): string {
+  let formatter = moneyFormatters.get(money.currency)
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: money.currency })
+    moneyFormatters.set(money.currency, formatter)
+  }
+  return formatter.format(Number(money.amount))
+}
+
+const MINUTE = 60_000
+const HOUR = 60 * MINUTE
+const DAY = 24 * HOUR
+
+/** Whole days since a timestamp (0 on the day itself). */
+export function daysSince(iso: string, now = Date.now()): number {
+  return Math.max(0, Math.floor((now - Date.parse(iso)) / DAY))
+}
+
+/** A span like "45 min", "5 h" or "3 d" — coarse on purpose, for scanning a list. */
+export function formatSpan(ms: number): string {
+  const abs = Math.abs(ms)
+  if (abs < HOUR) return `${Math.max(1, Math.round(abs / MINUTE))} min`
+  if (abs < DAY) return `${Math.round(abs / HOUR)} h`
+  return `${Math.round(abs / DAY)} d`
+}
+
+export function formatRelative(iso: string, now = Date.now()): string {
+  const diff = now - Date.parse(iso)
+  if (diff < MINUTE) return 'just now'
+  return `${formatSpan(diff)} ago`
+}
+
+const dateTime = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium', timeStyle: 'short' })
+
+export function formatDateTime(iso: string): string {
+  return dateTime.format(new Date(iso))
+}
