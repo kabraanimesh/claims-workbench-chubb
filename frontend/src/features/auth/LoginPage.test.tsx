@@ -92,4 +92,12 @@ describe('login', () => {
     expect(router.state.location.pathname + router.state.location.search).toBe('/login')
     expect(screen.queryByText(/session expired/)).not.toBeInTheDocument()
   })
+
+  it('returns to login with a notice when the token is rejected mid-session', async () => {
+    signIn()
+    server.use(http.get('/api/v1/claims', () => new HttpResponse(null, { status: 401 })))
+    renderApp('/claims')
+
+    expect(await screen.findByText('Your session expired. Sign in again to continue.')).toBeInTheDocument()
+  })
 })
