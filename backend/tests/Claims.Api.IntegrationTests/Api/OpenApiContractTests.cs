@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Claims.Api.IntegrationTests.Infrastructure;
@@ -43,9 +44,10 @@ public class OpenApiContractTests(PostgresFixture fixture)
         return node.ToJsonString(Indented).ReplaceLineEndings("\n") + "\n";
     }
 
-    private static string FindRepoRoot()
+    // Starts from this source file (not the build output), so it works with any --output/--artifacts-path.
+    private static string FindRepoRoot([CallerFilePath] string sourceFile = "")
     {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        for (var dir = new DirectoryInfo(Path.GetDirectoryName(sourceFile)!); dir is not null; dir = dir.Parent)
         {
             if (Directory.Exists(Path.Combine(dir.FullName, "backend")) && Directory.Exists(Path.Combine(dir.FullName, "frontend")))
             {

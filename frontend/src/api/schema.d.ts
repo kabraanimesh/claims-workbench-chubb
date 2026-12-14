@@ -146,8 +146,8 @@ export interface paths {
                     Q?: string;
                     SortBy?: components["schemas"]["CaseloadSortField"];
                     SortDirection?: components["schemas"]["SortDirection"];
-                    Page?: number | string;
-                    PageSize?: number | string;
+                    Page?: number;
+                    PageSize?: number;
                 };
                 header?: never;
                 path?: never;
@@ -470,7 +470,7 @@ export interface paths {
             parameters: {
                 query?: {
                     cursor?: string;
-                    limit?: number | string;
+                    limit?: number;
                 };
                 header?: never;
                 path: {
@@ -760,20 +760,20 @@ export interface components {
         AssignmentStatus: "Assigned" | "Accepted" | "InProgress" | "Completed" | "Cancelled";
         CaseloadCountsDto: {
             /** Format: int32 */
-            myActions: number | string;
+            myActions: number;
             /** Format: int32 */
-            waitingOnOthers: number | string;
+            waitingOnOthers: number;
             /** Format: int32 */
-            all: number | string;
+            all: number;
         };
         CaseloadPageDto: {
             items: components["schemas"]["ClaimListItemDto"][];
             /** Format: int32 */
-            page: number | string;
+            page: number;
             /** Format: int32 */
-            pageSize: number | string;
+            pageSize: number;
             /** Format: int32 */
-            totalCount: number | string;
+            totalCount: number;
             counts: components["schemas"]["CaseloadCountsDto"];
         };
         /** @enum {unknown} */
@@ -809,7 +809,7 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             /** Format: int32 */
-            version: number | string;
+            version: number;
             canEdit: boolean;
             assignedAdjuster: components["schemas"]["UserSummaryDto"];
             policy: components["schemas"]["PolicySummaryDto"];
@@ -977,7 +977,7 @@ export interface components {
             type?: null | string;
             title?: null | string;
             /** Format: int32 */
-            status?: null | number | string;
+            status?: null | number;
             detail?: null | string;
             instance?: null | string;
         };
@@ -985,9 +985,9 @@ export interface components {
             address: null | components["schemas"]["AddressDto"];
             constructionType: null | string;
             /** Format: int32 */
-            yearBuilt: null | number | string;
+            yearBuilt: null | number;
             /** Format: int32 */
-            bedrooms: null | number | string;
+            bedrooms: null | number;
         };
         RepairAssignmentSummaryDto: {
             /** Format: uuid */
@@ -1030,7 +1030,7 @@ export interface components {
         };
         TimelineEntryDto: {
             /** Format: int64 */
-            id: number | string;
+            id: number;
             /** Format: date-time */
             occurredAt: string;
             action: string;
@@ -1061,7 +1061,7 @@ export interface components {
             type?: null | string;
             title?: null | string;
             /** Format: int32 */
-            status?: null | number | string;
+            status?: null | number;
             detail?: null | string;
             instance?: null | string;
             errors?: {
@@ -1074,9 +1074,9 @@ export interface components {
             make: null | string;
             model: null | string;
             /** Format: int32 */
-            year: null | number | string;
+            year: null | number;
             /** Format: int32 */
-            mileage: null | number | string;
+            mileage: null | number;
         };
     };
     responses: never;

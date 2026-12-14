@@ -109,7 +109,8 @@ internal sealed class ClaimQueries(ClaimsDbContext db) : IClaimQueries
             CaseloadSortField.UpdatedAt => Order(projected, x => x.UpdatedAt, desc),
             CaseloadSortField.ClaimNumber => Order(projected, x => x.ClaimNumber, desc),
             CaseloadSortField.Outstanding => Order(projected, x => x.Outstanding, desc),
-            _ => Order(projected, x => x.SlaDueAt, desc),
+            // Closed claims have no next action, so they go last whichever way the due date is sorted.
+            _ => Order(projected.OrderBy(x => x.Status == ClaimStatus.Closed ? 1 : 0), x => x.SlaDueAt, desc),
         };
 
         var rows = await ordered
@@ -130,6 +131,9 @@ internal sealed class ClaimQueries(ClaimsDbContext db) : IClaimQueries
 
     private static IOrderedQueryable<T> Order<T, TKey>(IQueryable<T> source, Expression<Func<T, TKey>> key, bool descending) =>
         descending ? source.OrderByDescending(key) : source.OrderBy(key);
+
+    private static IOrderedQueryable<T> Order<T, TKey>(IOrderedQueryable<T> source, Expression<Func<T, TKey>> key, bool descending) =>
+        descending ? source.ThenByDescending(key) : source.ThenBy(key);
 
     private static string EscapeLike(string value) =>
         value.Replace("\\", "\\\\", StringComparison.Ordinal)

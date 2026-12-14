@@ -66,6 +66,16 @@ public class ClaimsApiTests(PostgresFixture fixture)
         var ranks = byPriority.Items.Select(c => (int)c.Priority).ToList();
         Assert.Equal(ranks.OrderByDescending(r => r), ranks);
 
+        // The default sort is next action due; closed claims have none, so they come last in both directions.
+        foreach (var direction in new[] { "Asc", "Desc" })
+        {
+            var bySla = await (await client.GetAsync($"/api/v1/claims?view=All&sortBy=SlaDueAt&sortDirection={direction}&pageSize=100"))
+                .ReadAsync<CaseloadPageDto>();
+            Assert.Contains(bySla.Items, c => c.Status == ClaimStatus.Closed);
+            var closedFlags = bySla.Items.Select(c => c.Status == ClaimStatus.Closed).ToList();
+            Assert.Equal(closedFlags.OrderBy(closed => closed), closedFlags);
+        }
+
         var target = all.Items[0];
         var search = await (await client.GetAsync($"/api/v1/claims?view=All&q={target.ClaimNumber.ToLowerInvariant()}")).ReadAsync<CaseloadPageDto>();
         Assert.Equal(target.Id, Assert.Single(search.Items).Id);
