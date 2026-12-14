@@ -254,6 +254,21 @@ HTTP via `ResultExtensions`. Each service method gets unit tests with fake repos
 **Done when** the adjuster can set reserves, and an over-limit change shows "Pending with Supervisor" and leaves My actions.
 **Commits**: `feat(api): reserve ledger endpoints with authority limits`, `feat(ui): financials tab and reserve modal`.
 
+**As built (deviations):**
+- `GET /claims/{id}/reserves` returns the ledger (newest first, with requester/decider names) plus what the UI
+  needs to offer a change: the categories the line of business can carry (motor: own damage, third-party
+  property/injury, expenses; property: property damage instead of own damage), `canChange` with the reason when
+  not, and the caller's authority limit when they work the claim. Totals come from the claim detail, as before.
+- `POST` returns `{ id, status, claim }` with the claim's new ETag, so the page updates totals and pending-with
+  without another round trip. A change within authority leaves the claim row unchanged; the repository still
+  bumps its version, so If-Match covers reserves too.
+- Reason is required. Closed and declined claims refuse changes. New amount below paid, unchanged, or with more
+  than two decimals → `400` on `newAmount`; a second pending change in a category → `409`.
+- Fix found on the way: after a supervisor decision the claim went back to the adjuster even when it was
+  awaiting the claimant; it now returns to whoever the status says acts next.
+- The modal does its arithmetic in whole pence (`lib/money.ts`) so the "needs approval" warning can't be off by
+  rounding; the API still decides. "Adjust reserve" is also in the header.
+
 ## Phase 6 — Workflow: Documents (0:25)
 
 **Tasks**

@@ -180,6 +180,22 @@ asked, what it proposed, what I accepted, and where I overrode or corrected it �
 - **Test stability:** the first data-grid render is slow when every test file runs in parallel; raised the wait
   cap (a passing test never waits for it) instead of chasing timings.
 
+## Session 7 — 2026-12-14 · Phase 5: financials and reserves
+
+- **Asked:** why the debugger shows `OperationCanceledException` (answered: aborted duplicate requests from dev-mode
+  StrictMode and fast navigation, logged as 499, handled by ASP.NET Core; no change made); then "begin on next phase".
+- **AI did:** reserve ledger and change endpoints on top of the existing authority policy; Financials tab with
+  per-category figures, totals, pending rows and history; Adjust reserve dialog with a live approval warning.
+- **Decisions surfaced:**
+  - A change within authority doesn't modify the claim row, so its version wouldn't move and a concurrent change
+    could slip past If-Match. The repository marks the version modified when it adds a ledger row.
+  - The warning compares in integer pence, not floats; the server stays the authority.
+  - Found while writing tests: approving a reserve on a claim awaiting the claimant handed it to the adjuster.
+    Now it returns to whoever the status names (test added).
+- **Verified against the real API:** £32,000 on a £25,000 authority → warning, "Send for approval", claim pending
+  with the supervisor; the supervisor approved through the API → back in My actions, history shows who
+  approved and their note.
+
 ---
 
 ## Reflections
