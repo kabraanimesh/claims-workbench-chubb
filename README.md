@@ -27,6 +27,8 @@ AI usage: [AI_JOURNAL.md](AI_JOURNAL.md)
 
 ## Run locally
 
+New to the project? [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) walks through it step by step, from cloning the repository to a guided tour, with troubleshooting. The short version:
+
 ```bash
 # 1. Infrastructure (PostgreSQL + MinIO + bucket)
 docker compose up -d
