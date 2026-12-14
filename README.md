@@ -4,7 +4,7 @@ A unified workbench for motor and property **claims adjusters**: manage a caselo
 through their lifecycle, manage reserves (outstanding liability), attach documents and communicate with
 partner repairers.
 
-> Status: **Phase 3 — app shell, login and caseload screen** on top of the core API (auth, caseload, claim detail, transitions, notes, timeline, supervisor reserve decisions). See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md).
+> Status: **Phase 4 — claim workspace** (overview, notes, status changes with conflict handling, activity) after the caseload screen, on top of the core API (auth, caseload, claim detail, transitions, notes, timeline, supervisor reserve decisions). See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md).
 
 ## Stack
 

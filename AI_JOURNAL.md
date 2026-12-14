@@ -160,6 +160,26 @@ asked, what it proposed, what I accepted, and where I overrode or corrected it �
   located the repo via the build output folder, so it broke when built elsewhere; it now uses the source path.
 - **Library drift:** MSW 3 renamed `onUnhandledRequest` to `onUnhandledFrame`, caught by the type check.
 
+## Session 6 — 2026-12-14 · Phase 4: claim workspace
+
+- **Asked:** stop my running processes so the user could run the backend; then "begin phase 4, it looks good".
+- **AI did:** header with next-move banner, Overview (loss, insured item, policyholder and parties, policy and
+  coverages, notes), Activity timeline, Change status dialog with If-Match; added the missing notes read endpoint
+  (notes had a POST but no GET) with author names.
+- **Design call surfaced, not buried:** taking the ETag from the live query would let a background refetch move an
+  open dialog to a newer version, so a concurrent change would be overwritten without a 412. The dialog pins the
+  version it opened with and moves only on an explicit reload — a test simulates exactly that refetch.
+- **Verified against the real API:** changed a claim from a second client while the dialog was open → 412,
+  reason kept, reload offered only the transitions valid for the new status, retry succeeded, both changes on
+  the Activity tab.
+- **Caught in the browser (tests passed):**
+  - "Add note" from the Activity tab didn't focus the field: the tab switch renders as a router transition, so a
+    one-frame delay was a guess. Now the field focuses itself when it mounts with a new request.
+  - Activity printed raw ISO timestamps and the audit name `Sla due at`; now formatted and labelled
+    "Next action due" like the caseload.
+- **Test stability:** the first data-grid render is slow when every test file runs in parallel; raised the wait
+  cap (a passing test never waits for it) instead of chasing timings.
+
 ---
 
 ## Reflections

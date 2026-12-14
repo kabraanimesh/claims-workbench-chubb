@@ -220,6 +220,21 @@ HTTP via `ResultExtensions`. Each service method gets unit tests with fake repos
 **Commits**: `feat(ui): claim workspace header and overview`, `feat(ui): status change modal with conflict handling`,
 `feat(ui): activity timeline`.
 
+**As built (deviations):**
+- Backend addition: `GET /claims/{id}/notes` (newest first, 200 max) via the read-side query port; `NoteDto` now
+  carries `createdBy {id, displayName}` — the detail DTO had no notes and the overview needs them.
+- The status dialog changes **the version the user saw when they opened it**, not whatever a background refetch
+  brought in since; otherwise a focus refetch could silently turn a conflict into an overwrite. On `412` it keeps
+  the reason, disables submit and offers "Reload claim", which refreshes the choices (an option that is no
+  longer possible is cleared). Tested, and verified against the real API with a change made from another client.
+- Banner states who has the next move (you, supervisor approval with the pending count, claimant, repairer),
+  read-only when the claim is someone else's, closed when closed.
+- "Add note" in the header switches to Overview and focuses the note field; Ctrl+Enter saves.
+- Activity shows the server's summary, actor and role, reason, and the changed fields (before → after) with
+  timestamps formatted; "Show older activity" pages with the keyset cursor.
+- "Caseload" in the header returns to the list with the filters the user left it with.
+- One UI commit instead of three: the page wires the dialog and the timeline together.
+
 ## Phase 5 — Workflow: Financials & reserves (0:25)
 
 **Tasks**
