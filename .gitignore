@@ -3,7 +3,7 @@
 ~$*
 
 # Local tool / editor settings
-.claude/settings.local.json
+.claude/
 .vs/
 .vscode/*
 !.vscode/extensions.json
