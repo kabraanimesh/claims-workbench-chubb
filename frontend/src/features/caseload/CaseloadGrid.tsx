@@ -9,7 +9,7 @@ import {
   type GridSortModel,
 } from '@mui/x-data-grid'
 import { useMemo } from 'react'
-import { Link as RouterLink, useNavigate } from 'react-router'
+import { Link as RouterLink, useLocation, useNavigate } from 'react-router'
 import type { CaseloadPage, CaseloadSortField, ClaimListItem } from '@/api/types'
 import { LineOfBusinessIcon } from '@/components/LineOfBusinessIcon'
 import { pendingWithLabels } from '@/components/labels'
@@ -30,7 +30,12 @@ const sortFields: Partial<Record<string, CaseloadSortField>> = {
   updatedAt: 'UpdatedAt',
 }
 
-function columns(now: number): GridColDef<ClaimListItem>[] {
+/** Passed to the claim page so its back link returns to this list as the user left it. */
+interface FromCaseload {
+  caseloadSearch: string
+}
+
+function columns(now: number, fromCaseload: FromCaseload): GridColDef<ClaimListItem>[] {
   const defs: GridColDef<ClaimListItem>[] = [
     {
       field: 'claimNumber',
@@ -38,7 +43,7 @@ function columns(now: number): GridColDef<ClaimListItem>[] {
       width: 160,
       renderCell: ({ row }) => (
         // A real link: keyboard reachable, opens in a new tab with Ctrl/middle click.
-        <Link component={RouterLink} to={`/claims/${row.id}`} underline="hover" sx={{ fontWeight: 600 }} onClick={(event) => event.stopPropagation()}>
+        <Link component={RouterLink} to={`/claims/${row.id}`} state={fromCaseload} underline="hover" sx={{ fontWeight: 600 }} onClick={(event) => event.stopPropagation()}>
           {row.claimNumber}
         </Link>
       ),
@@ -138,7 +143,9 @@ interface CaseloadGridProps {
 
 export function CaseloadGrid({ data, fetchedAt, loading, params, onChange }: CaseloadGridProps) {
   const navigate = useNavigate()
-  const columnDefs = useMemo(() => columns(fetchedAt), [fetchedAt])
+  const location = useLocation()
+  const fromCaseload = useMemo(() => ({ caseloadSearch: location.search }), [location.search])
+  const columnDefs = useMemo(() => columns(fetchedAt, fromCaseload), [fetchedAt, fromCaseload])
 
   const sortColumn = Object.entries(sortFields).find(([, field]) => field === params.sortBy)?.[0]
   const sortModel: GridSortModel = sortColumn ? [{ field: sortColumn, sort: params.sortDirection === 'Asc' ? 'asc' : 'desc' }] : []
@@ -172,9 +179,9 @@ export function CaseloadGrid({ data, fetchedAt, loading, params, onChange }: Cas
         if (model.pageSize !== params.pageSize) onChange({ pageSize: model.pageSize })
         else onChange({ page: model.page + 1 })
       }}
-      onRowClick={({ row }) => navigate(`/claims/${row.id}`)}
+      onRowClick={({ row }) => navigate(`/claims/${row.id}`, { state: fromCaseload })}
       onCellKeyDown={({ row }, event) => {
-        if (event.key === 'Enter') navigate(`/claims/${row.id}`)
+        if (event.key === 'Enter') navigate(`/claims/${row.id}`, { state: fromCaseload })
       }}
       slotProps={{ loadingOverlay: { variant: 'linear-progress', noRowsVariant: 'skeleton' } }}
       sx={{ bgcolor: 'background.paper', '& .MuiDataGrid-row': { cursor: 'pointer' } }}

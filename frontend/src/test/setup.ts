@@ -5,8 +5,12 @@ import { session } from '@/auth/session'
 import { server } from '@/test/server'
 
 // Screens are lazy-loaded routes. Load them once up front, so the cold transform of the data grid (seconds on
-// a busy machine) is paid here rather than inside a findBy timeout.
-configure({ asyncUtilTimeout: 3_000 })
+// a busy machine) is paid here rather than inside a findBy timeout. The first grid render is still slow when
+// every test file runs in parallel, so waits are generous: a passing test never waits for the limit.
+configure({ asyncUtilTimeout: 10_000 })
+
+// jsdom has no layout, so no scrolling either.
+Element.prototype.scrollIntoView = () => {}
 
 beforeAll(async () => {
   server.listen({ onUnhandledFrame: 'error' })

@@ -42,3 +42,23 @@ const dateTime = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium', timeStyl
 export function formatDateTime(iso: string): string {
   return dateTime.format(new Date(iso))
 }
+
+const date = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium' })
+
+export function formatDate(iso: string): string {
+  return date.format(new Date(iso))
+}
+
+/** One line for an address, skipping the parts that are missing. */
+export function formatAddress(address: {
+  line1: string | null
+  line2: string | null
+  city: string | null
+  region: string | null
+  postalCode: string | null
+  countryCode: string | null
+}): string {
+  return [address.line1, address.line2, address.city, address.region, address.postalCode, address.countryCode]
+    .filter((part): part is string => Boolean(part && part.trim()))
+    .join(', ')
+}

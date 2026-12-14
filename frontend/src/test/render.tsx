@@ -8,7 +8,7 @@ import { routes } from '@/app/router'
 import { theme } from '@/app/theme'
 
 /** Renders the whole app (real routes, real query client) at a URL, against the MSW-mocked API. */
-export function renderApp(url: string) {
+export function renderApp(url: string | { pathname: string; search?: string; state?: unknown }) {
   const queryClient = createQueryClient()
   queryClient.setDefaultOptions({ queries: { ...queryClient.getDefaultOptions().queries, retry: false } })
   const router = createMemoryRouter(routes, { initialEntries: [url] })
