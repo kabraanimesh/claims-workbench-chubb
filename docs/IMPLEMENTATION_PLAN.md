@@ -330,6 +330,29 @@ HTTP via `ResultExtensions`. Each service method gets unit tests with fake repos
 **Commits**: `feat(api): repairer assignment and messages`, `feat(worker): outbox dispatcher with SKIP LOCKED`,
 `feat(worker): message delivery with retries`, `feat(ui): repairer and messages tab`.
 
+**As built (deviations):**
+- The dispatcher lives in `Claims.Api/Infrastructure/Outbox` (`OutboxProcessor` + `OutboxDispatcher`) and the
+  worker project only composes it, so integration tests drive the real processor without a host. Rows are claimed
+  in one `UPDATE … WHERE id IN (SELECT … FOR UPDATE SKIP LOCKED) RETURNING` with a lease; results are written only
+  by the worker that still holds the lease. A handler that throws is retried with backoff and parked after 10 tries.
+  Events with no handler yet (status changes, documents, reserve decisions) are marked done.
+- Wake-up: the unit of work sends `NOTIFY outbox` after a commit that queued events (a failed NOTIFY is ignored);
+  the worker `LISTEN`s and also polls every 5 s, reconnecting the listener if it drops.
+- Delivery: one attempt per run. Success → Delivered. A temporary failure → Sending, attempt recorded, outbox row
+  rescheduled (base × 1, 3, 12, 60 with ±20% jitter: 10 s, 30 s, 2 min, 10 min by default; `Delivery:RetryBaseDelay`
+  is 2 s in Development). A permanent failure or the fifth failure → Failed + `MessageFailed` event (its
+  notification handler comes with the notification bell). Status goes Queued → Delivered directly on a first-time
+  success; Sending means "retrying".
+- `POST /messages` requires `Idempotency-Key`, scoped per user like uploads; a replay returns 200 with the first
+  message. Retry resets the attempt count and keeps the history; attempt numbers carry on.
+- Assignment: assigned adjuster only, not on closed or declined claims; the repairer must be active, in the claim's
+  market and serve its line of business (`Both` serves either). The previous assignment is cancelled in the same
+  save. The claim's `PendingWith` is not changed (nothing yet brings an estimate back to move it on).
+- `AuditInfo` gained `Details` (copied into the audit row of added entities) so the timeline can say "Repairer
+  assigned: name" without a join.
+- No If-Match on assignment or messages: they add rows rather than edit the claim, and only the assigned adjuster can
+  make them.
+
 ## Phase 8 — Hardening & documentation (0:20)
 
 **Tasks**

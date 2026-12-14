@@ -4,7 +4,7 @@ A unified workbench for motor and property **claims adjusters**: manage a caselo
 through their lifecycle, manage reserves (outstanding liability), attach documents and communicate with
 partner repairers.
 
-> Status: **Phase 6 — documents** (upload with drag and drop and progress, list by category, preview and download through short-lived links, stored in MinIO) and **phase 5 — financials and reserves** (per-category reserve/paid/outstanding, ledger, reserve changes within authority or sent to the supervisor) on the claim workspace (overview, notes, status changes with conflict handling, activity), on top of the core API (auth, caseload, claim detail, transitions, notes, timeline, supervisor reserve decisions). See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md).
+> Status: **Phase 7 — repairers and messages** (assign a repairer for the claim's market and line of business, message them, watch delivery Queued → Delivered/Failed with every attempt, retry failures; delivered by the worker through the outbox) and **phase 6 — documents** (upload with drag and drop and progress, list by category, preview and download through short-lived links, stored in MinIO) and **phase 5 — financials and reserves** (per-category reserve/paid/outstanding, ledger, reserve changes within authority or sent to the supervisor) on the claim workspace (overview, notes, status changes with conflict handling, activity), on top of the core API (auth, caseload, claim detail, transitions, notes, timeline, supervisor reserve decisions). See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md).
 
 ## Stack
 
@@ -34,7 +34,9 @@ docker compose up -d
 # 2. Backend (from repo root)
 dotnet tool restore
 dotnet run --project backend/src/Claims.Api        # API; migrates + seeds the DB on first start (Development)
-dotnet run --project backend/src/Claims.Worker     # outbox worker (separate terminal)
+dotnet run --project backend/src/Claims.Worker     # outbox worker (separate terminal): delivers repairer messages
+# To see retries and failures, make the stub provider fail every send (retries are 2 s, 6 s, 24 s, 2 min in Development):
+#   dotnet run --project backend/src/Claims.Worker -- --Notifications:Stub:FailureRate=1
 
 # 3. Frontend
 cd frontend

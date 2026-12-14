@@ -215,6 +215,29 @@ asked, what it proposed, what I accepted, and where I overrode or corrected it �
   listed, `.exe` refused before upload; preview loaded from MinIO; the download link answered with
   `attachment`, the right type and `nosniff`; the timeline shows "Document uploaded".
 
+## Session 9 — 2026-12-14 · Phase 7: repairers, messages and the worker
+
+- **Asked:** "start phase 7".
+- **AI did:** repairer list and assignment rules; messages queued with an outbox event (202); the outbox dispatcher
+  (`FOR UPDATE SKIP LOCKED`, lease, LISTEN/NOTIFY plus polling); message delivery through a stub channel with
+  backoff and jitter, five attempts, `MessageFailed`; Repairer & messages tab with the assign dialog, thread,
+  status chips, attempt history, Retry and polling only while a message is in flight.
+- **Decisions surfaced:**
+  - The dispatcher sits in Infrastructure, not the worker project, so tests can run two of them against Postgres.
+  - One delivery attempt per outbox run, rescheduling the same row, rather than new rows per retry.
+  - The claim's "pending with" is left alone on assignment, since nothing yet returns an estimate to move it on.
+- **Problems hit:**
+  - The first test claim was declined, so assignment was refused (correctly); tests now pick an open claim.
+  - Cancelled and new assignment audit rows share a timestamp, so their order in the timeline isn't fixed; the
+    test checks both are there.
+  - The collapsed attempt table was still in the page, duplicating "Delivered"; it now unmounts when closed.
+  - The user's own API held the build output, so the check ran a separate build on port 5081 with a second dev
+    server (`API_URL` now sets the dev proxy target).
+- **Verified against the real API, worker and database:** with the stub failing every send, a new message went
+  Queued → "Attempt 2 of 5 failed, retrying" → Failed after 5 attempts with Retry; after restarting the worker with
+  sends succeeding, Retry delivered it as attempt 6 with a provider id, and the worker logged the send. Polling stopped
+  once nothing was in flight. The assign dialog listed only GB motor repairers with the current one disabled.
+
 ---
 
 ## Reflections
