@@ -6,6 +6,7 @@ using Claims.Api.Infrastructure.Persistence.Queries;
 using Claims.Api.Infrastructure.Persistence.Repositories;
 using Claims.Api.Infrastructure.Persistence.Seeding;
 using Claims.Api.Infrastructure.Security;
+using Claims.Api.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -44,6 +45,10 @@ public static class DependencyInjection
         services.AddScoped<ITimelineQueries, TimelineQueries>();
         services.AddSingleton<IPasswordVerifier, PasswordVerifier>();
         services.AddScoped<DatabaseInitializer>();
+
+        // Document storage is created on first use, so hosts that never touch documents (the worker) need no settings.
+        services.Configure<StorageOptions>(configuration.GetSection(StorageOptions.SectionName));
+        services.AddSingleton<IBlobStorage, S3BlobStorage>();
 
         // Readiness = the database answers. Liveness has no checks (the process is up).
         services.AddHealthChecks().AddDbContextCheck<ClaimsDbContext>("database", tags: ["ready"]);
