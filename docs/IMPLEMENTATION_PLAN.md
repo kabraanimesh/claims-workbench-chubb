@@ -280,6 +280,24 @@ HTTP via `ResultExtensions`. Each service method gets unit tests with fake repos
 **Done when** the adjuster can upload a photo or estimate, see it listed and download it.
 **Commits**: `feat(infra): S3-compatible blob storage`, `feat(api): document upload/download`, `feat(ui): documents tab`.
 
+**As built (deviations):**
+- Download is `GET /documents/{id}/link?inline=` returning `{ url, expiresAt }` (a 5-minute pre-signed URL)
+  instead of a 302: the browser can't send the bearer token from an `<img>` or a download link, so the app asks
+  for a link with the token and then uses it directly. `inline` is honoured only for images and PDFs; text and
+  e-mail always download, so stored content can't render as a page.
+- Allow-list: jpg/jpeg, png, webp, pdf, docx, xlsx, txt, eml, up to 20 MB, and the first bytes must match the
+  extension (a renamed `.exe` is refused). The stored content type is the server's, not the browser's; file
+  names lose any path and control characters; storage keys are `claims/{claim}/{document}`, never the file name.
+- `Idempotency-Key` is required and scoped to the user (stored as `{userId}:{key}`), so one person's key can't
+  collide with or reveal another's upload. Replay → `200` with the first document, new → `201`. The UI makes
+  one key per file and reuses it on retry.
+- Uploads: assigned adjuster only (others read). Blob first, then metadata + audit + `DocumentUploaded` outbox
+  event in one transaction; if that fails the blob is deleted. The orphan sweep job is not built (noted).
+- Integration tests run a throwaway MinIO container next to PostgreSQL (generic container: the Testcontainers
+  MinIO module lags the core version used here).
+- No seeded documents: seeding would need blobs in storage as well as rows. Documents start empty.
+- Also fixed: a phase 3 caseload test that read the request as soon as the grid appeared, which raced under load.
+
 ## Phase 7 — Workflow: Repairers, messages & worker (0:40)
 
 **Tasks**

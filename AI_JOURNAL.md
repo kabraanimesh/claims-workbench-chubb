@@ -196,6 +196,25 @@ asked, what it proposed, what I accepted, and where I overrode or corrected it �
   with the supervisor; the supervisor approved through the API → back in My actions, history shows who
   approved and their note.
 
+## Session 8 — 2026-12-14 · Phase 6: documents
+
+- **Asked:** "pls start phase 6".
+- **AI did:** S3 storage over MinIO (AWS SDK), upload/list/link endpoints with an allow-list, content sniffing,
+  SHA-256 and user-scoped idempotency keys; Documents tab with drag and drop, progress, cancel, retry, category
+  filter, image/PDF preview and download.
+- **Decisions surfaced:**
+  - A link endpoint instead of a redirect, because `<img>` and download links can't carry the bearer token.
+  - Only images and PDFs open inline; everything else is sent as an attachment with `nosniff`.
+  - Idempotency keys are namespaced by user, so they can't collide across users or confirm someone else's upload.
+- **Problems hit:**
+  - The Testcontainers MinIO module (4.15) isn't binary-compatible with core 4.17 → generic container.
+  - EF couldn't translate ordering after projecting to a record → order before the projection.
+  - Node's FormData parser rejects jsdom files in MSW → the fake server reads the multipart body as text.
+  - A phase 3 test raced under load (grid visible before its request) → it now waits for the request.
+- **Verified against the real API and MinIO:** dropped a PNG and an `.exe` on the drop zone → PNG uploaded and
+  listed, `.exe` refused before upload; preview loaded from MinIO; the download link answered with
+  `attachment`, the right type and `nosniff`; the timeline shows "Document uploaded".
+
 ---
 
 ## Reflections
