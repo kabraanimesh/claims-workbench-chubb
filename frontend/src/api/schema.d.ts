@@ -1003,6 +1003,409 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/claims/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["MessageDto"][];
+                        "application/json": components["schemas"]["MessageDto"][];
+                        "text/json": components["schemas"]["MessageDto"][];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SendMessageRequestDto"];
+                    "text/json": components["schemas"]["SendMessageRequestDto"];
+                    "application/*+json": components["schemas"]["SendMessageRequestDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["MessageDto"];
+                        "application/json": components["schemas"]["MessageDto"];
+                        "text/json": components["schemas"]["MessageDto"];
+                    };
+                };
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["MessageDto"];
+                        "application/json": components["schemas"]["MessageDto"];
+                        "text/json": components["schemas"]["MessageDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/messages/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["MessageDto"];
+                        "application/json": components["schemas"]["MessageDto"];
+                        "text/json": components["schemas"]["MessageDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/repairers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    Specialism?: components["schemas"]["RepairerSpecialism"];
+                    Market?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RepairerDto"][];
+                        "application/json": components["schemas"]["RepairerDto"][];
+                        "text/json": components["schemas"]["RepairerDto"][];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/claims/{id}/repair-assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AssignRepairerRequestDto"];
+                    "text/json": components["schemas"]["AssignRepairerRequestDto"];
+                    "application/*+json": components["schemas"]["AssignRepairerRequestDto"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RepairAssignmentDto"];
+                        "application/json": components["schemas"]["RepairAssignmentDto"];
+                        "text/json": components["schemas"]["RepairAssignmentDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reserves/{id}/approve": {
         parameters: {
             query?: never;
@@ -1227,6 +1630,10 @@ export interface components {
         };
         /** @enum {unknown} */
         AssignmentStatus: "Assigned" | "Accepted" | "InProgress" | "Completed" | "Cancelled";
+        AssignRepairerRequestDto: {
+            /** Format: uuid */
+            repairerId: string;
+        };
         CaseloadCountsDto: {
             /** Format: int32 */
             myActions: number;
@@ -1335,6 +1742,17 @@ export interface components {
             reserveAuthorityLimit: components["schemas"]["MoneyDto"];
             supervisor: null | components["schemas"]["UserSummaryDto"];
         };
+        DeliveryAttemptDto: {
+            /** Format: int32 */
+            attemptNo: number;
+            /** Format: date-time */
+            attemptedAt: string;
+            outcome: components["schemas"]["DeliveryOutcome"];
+            error: null | string;
+            providerMessageId: null | string;
+        };
+        /** @enum {unknown} */
+        DeliveryOutcome: "Success" | "TransientFailure" | "PermanentFailure";
         /** @enum {unknown} */
         DocumentCategory: "Photo" | "Estimate" | "Invoice" | "PoliceReport" | "Correspondence" | "Other";
         DocumentDto: {
@@ -1406,6 +1824,33 @@ export interface components {
             location: components["schemas"]["AddressDto"];
             policeReportRef: null | string;
         };
+        /** @enum {unknown} */
+        MessageDirection: "Outbound" | "Inbound";
+        MessageDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            claimId: string;
+            direction: components["schemas"]["MessageDirection"];
+            subject: string;
+            body: string;
+            status: components["schemas"]["MessageStatus"];
+            /** Format: int32 */
+            attemptCount: number;
+            /** Format: int32 */
+            maxAttempts: number;
+            lastError: null | string;
+            createdBy: null | components["schemas"]["UserSummaryDto"];
+            recipient: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            deliveredAt: null | string;
+            canRetry: boolean;
+            attempts: components["schemas"]["DeliveryAttemptDto"][];
+        };
+        /** @enum {unknown} */
+        MessageStatus: "Queued" | "Sending" | "Delivered" | "Failed";
         MoneyDto: {
             amount: string;
             currency: string;
@@ -1486,6 +1931,16 @@ export interface components {
             /** Format: int32 */
             bedrooms: null | number;
         };
+        RepairAssignmentDto: {
+            /** Format: uuid */
+            id: string;
+            repairer: components["schemas"]["RepairerDto"];
+            status: components["schemas"]["AssignmentStatus"];
+            estimate: null | components["schemas"]["MoneyDto"];
+            assignedBy: components["schemas"]["UserSummaryDto"];
+            /** Format: date-time */
+            assignedAt: string;
+        };
         RepairAssignmentSummaryDto: {
             /** Format: uuid */
             id: string;
@@ -1497,6 +1952,19 @@ export interface components {
             /** Format: date-time */
             assignedAt: string;
         };
+        RepairerDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            specialism: components["schemas"]["RepairerSpecialism"];
+            marketCode: string;
+            email: string;
+            phone: null | string;
+            /** Format: double */
+            rating: number;
+        };
+        /** @enum {unknown} */
+        RepairerSpecialism: "Motor" | "Property" | "Both";
         /** @enum {unknown} */
         ReserveCategory: "OwnDamage" | "ThirdPartyProperty" | "ThirdPartyInjury" | "PropertyDamage" | "Expenses";
         ReserveChangeRequestDto: {
@@ -1550,6 +2018,10 @@ export interface components {
         };
         /** @enum {unknown} */
         ReserveStatus: "Approved" | "PendingApproval" | "Rejected";
+        SendMessageRequestDto: {
+            subject: string;
+            body: string;
+        };
         /** @enum {unknown} */
         SlaState: "OnTrack" | "DueSoon" | "Breached" | null;
         /** @enum {unknown} */

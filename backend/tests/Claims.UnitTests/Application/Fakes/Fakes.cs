@@ -69,6 +69,9 @@ internal sealed class NoQueries : IClaimQueries
 
     public Task<IReadOnlyList<DocumentRow>> GetDocumentsAsync(Guid claimId, DocumentCategory? category, int take, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
+
+    public Task<IReadOnlyList<MessageRow>> GetMessagesAsync(Guid claimId, int take, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
 }
 
 internal sealed class InMemoryDocuments : IDocumentRepository
@@ -136,4 +139,59 @@ internal sealed class InMemoryClaims(params Claim[] claims) : IClaimRepository
     }
 
     private Claim? Find(Guid id) => claims.SingleOrDefault(c => c.Id == id);
+}
+
+internal sealed class InMemoryPartners(Claim claim, params Repairer[] repairers) : IPartnerRepository
+{
+    public List<Repairer> Repairers { get; } = [.. repairers];
+    public List<RepairAssignment> Assignments { get; } = [];
+    public List<Message> Messages { get; } = [];
+    public List<MessageDeliveryAttempt> AddedAttempts { get; } = [];
+
+    public Task<ClaimPartnerInfo?> GetClaimInfoAsync(Guid claimId, CancellationToken cancellationToken) =>
+        Task.FromResult(claimId == claim.Id ? new ClaimPartnerInfo(claim.Id, claim.LineOfBusiness, claim.Status, claim.MarketCode, claim.Currency) : null);
+
+    public Task<IReadOnlyList<Repairer>> ListRepairersAsync(RepairerSpecialism? specialism, string? marketCode, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Repairer>>(Repairers.Where(r => r.IsActive && (marketCode == null || r.MarketCode == marketCode)
+            && (specialism == null || r.Specialism == specialism || r.Specialism == RepairerSpecialism.Both)).ToList());
+
+    public Task<Repairer?> GetRepairerAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Repairers.SingleOrDefault(r => r.Id == id));
+
+    public Task<RepairAssignment?> GetCurrentAssignmentAsync(Guid claimId, CancellationToken cancellationToken) =>
+        Task.FromResult(Assignments.Where(a => a.ClaimId == claimId && a.Status != AssignmentStatus.Cancelled).OrderByDescending(a => a.AssignedAt).FirstOrDefault());
+
+    public void AddAssignment(RepairAssignment assignment)
+    {
+        assignment.Repairer ??= Repairers.Single(r => r.Id == assignment.RepairerId);
+        Assignments.Add(assignment);
+    }
+
+    public Task<Message?> GetMessageAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Messages.SingleOrDefault(m => m.Id == id));
+
+    public Task<Message?> FindMessageByIdempotencyKeyAsync(string idempotencyKey, CancellationToken cancellationToken) =>
+        Task.FromResult(Messages.SingleOrDefault(m => m.IdempotencyKey == idempotencyKey));
+
+    public void AddMessage(Message message)
+    {
+        message.Assignment ??= Assignments.SingleOrDefault(a => a.Id == message.AssignmentId);
+        Messages.Add(message);
+    }
+
+    public void AddAttempt(MessageDeliveryAttempt attempt)
+    {
+        AddedAttempts.Add(attempt);
+        Messages.Single(m => m.Id == attempt.MessageId).DeliveryAttempts.Add(attempt);
+    }
+}
+
+internal sealed class FakeChannel : INotificationChannel
+{
+    public Queue<DeliveryResult> Results { get; } = new();
+    public List<OutboundEmail> Sent { get; } = [];
+
+    public Task<DeliveryResult> SendAsync(OutboundEmail email, CancellationToken cancellationToken)
+    {
+        Sent.Add(email);
+        return Task.FromResult(Results.Count > 0 ? Results.Dequeue() : DeliveryResult.Success($"provider-{Sent.Count}"));
+    }
 }

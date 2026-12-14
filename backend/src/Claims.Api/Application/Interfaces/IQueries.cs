@@ -1,5 +1,6 @@
 using Claims.Api.Application.Dtos.Claims;
 using Claims.Api.Domain.Rules;
+using Claims.Models.Entities;
 using Claims.Models.Enums;
 
 namespace Claims.Api.Application.Interfaces;
@@ -56,8 +57,14 @@ public sealed record DocumentRow(
 
 public sealed record NoteRow(Guid Id, Guid ClaimId, string Body, Guid CreatedById, string CreatedByName, DateTimeOffset CreatedAt);
 
+/// <param name="RecipientName">The repairer of the message's assignment.</param>
+public sealed record MessageRow(Message Message, string? CreatedByName, string? RecipientName);
+
 public interface IClaimQueries
 {
+    /// <summary>The claim's messages, oldest first, with their delivery attempts.</summary>
+    Task<IReadOnlyList<MessageRow>> GetMessagesAsync(Guid claimId, int take, CancellationToken cancellationToken);
+
     Task<CaseloadResult> GetCaseloadAsync(CaseloadCriteria criteria, CancellationToken cancellationToken);
 
     /// <summary>The claim's notes, newest first.</summary>

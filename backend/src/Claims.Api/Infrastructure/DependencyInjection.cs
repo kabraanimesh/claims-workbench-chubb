@@ -1,5 +1,7 @@
 using Claims.Api.Application.Interfaces;
 using Claims.Api.Infrastructure.Common;
+using Claims.Api.Infrastructure.Notifications;
+using Claims.Api.Infrastructure.Outbox;
 using Claims.Api.Infrastructure.Persistence;
 using Claims.Api.Infrastructure.Persistence.Interceptors;
 using Claims.Api.Infrastructure.Persistence.Queries;
@@ -42,6 +44,7 @@ public static class DependencyInjection
         services.AddScoped<IClaimRepository, ClaimRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IDocumentRepository, DocumentRepository>();
+        services.AddScoped<IPartnerRepository, PartnerRepository>();
         services.AddScoped<IClaimQueries, ClaimQueries>();
         services.AddScoped<ITimelineQueries, TimelineQueries>();
         services.AddSingleton<IPasswordVerifier, PasswordVerifier>();
@@ -54,6 +57,20 @@ public static class DependencyInjection
         // Readiness = the database answers. Liveness has no checks (the process is up).
         services.AddHealthChecks().AddDbContextCheck<ClaimsDbContext>("database", tags: ["ready"]);
 
+        return services;
+    }
+
+    /// <summary>
+    /// The worker side: outbox dispatcher (SKIP LOCKED + LISTEN) and the stub notification channel. Handlers come from
+    /// <c>AddOutboxHandlers</c> in Application.
+    /// </summary>
+    public static IServiceCollection AddOutboxProcessing(this IServiceCollection services, IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        services.AddSingleton(configuration.GetSection(OutboxOptions.SectionName).Get<OutboxOptions>() ?? new OutboxOptions());
+        services.AddSingleton(configuration.GetSection(StubNotificationOptions.SectionName).Get<StubNotificationOptions>() ?? new StubNotificationOptions());
+        services.AddSingleton<INotificationChannel, StubNotificationChannel>();
+        services.AddSingleton<OutboxProcessor>();
         return services;
     }
 }

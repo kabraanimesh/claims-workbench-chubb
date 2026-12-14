@@ -140,6 +140,28 @@ internal sealed class ClaimQueries(ClaimsDbContext db) : IClaimQueries
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
+    public async Task<IReadOnlyList<MessageRow>> GetMessagesAsync(Guid claimId, int take, CancellationToken cancellationToken)
+    {
+        var messages = await db.Messages.AsNoTracking()
+            .Include(m => m.DeliveryAttempts)
+            .Include(m => m.Assignment!).ThenInclude(a => a.Repairer)
+            .AsSplitQuery()
+            .Where(m => m.ClaimId == claimId)
+            .OrderBy(m => m.CreatedAt).ThenBy(m => m.Id)
+            .Take(take)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var creatorIds = messages.Where(m => m.CreatedById != null).Select(m => m.CreatedById!.Value).Distinct().ToList();
+        var names = await db.Users.AsNoTracking()
+            .Where(u => creatorIds.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => u.DisplayName, cancellationToken)
+            .ConfigureAwait(false);
+
+        return messages.Select(m => new MessageRow(
+            m, m.CreatedById is { } by ? names.GetValueOrDefault(by) : null, m.Assignment?.Repairer?.Name)).ToList();
+    }
+
     public async Task<IReadOnlyList<DocumentRow>> GetDocumentsAsync(Guid claimId, DocumentCategory? category, int take, CancellationToken cancellationToken) =>
         await (
             from d in db.Documents.AsNoTracking()

@@ -1,3 +1,4 @@
+using Claims.Api.Application;
 using Claims.Api.Application.Interfaces;
 using Claims.Api.Infrastructure;
 using Claims.Api.Infrastructure.Persistence.Seeding;
@@ -85,6 +86,22 @@ public sealed class PostgresFixture : IAsyncLifetime
             services.AddScoped(_ => requestContext);
         }
         services.AddInfrastructure(configuration);
+        return services.BuildServiceProvider();
+    }
+
+    /// <summary>What the worker host registers (outbox processing and handlers), against the container.</summary>
+    public ServiceProvider BuildWorkerServices(IDictionary<string, string?>? settings = null, Action<IServiceCollection>? configure = null)
+    {
+        var values = new Dictionary<string, string?> { ["ConnectionStrings:Claims"] = ConnectionString };
+        foreach (var (key, value) in settings ?? new Dictionary<string, string?>()) values[key] = value;
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(values).Build();
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddInfrastructure(configuration);
+        services.AddOutboxHandlers(configuration);
+        services.AddOutboxProcessing(configuration);
+        configure?.Invoke(services);
         return services.BuildServiceProvider();
     }
 }

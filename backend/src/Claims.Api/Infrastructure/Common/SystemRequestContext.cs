@@ -10,6 +10,7 @@ public sealed class SystemRequestContext : IRequestContext
     public UserRole? Role => null;
     public string? MarketCode => null;
     public string? DisplayName => "System";
-    public string CorrelationId { get; } = Guid.NewGuid().ToString("N");
+    /// <summary>The worker sets this to the outbox row's id, so its audit rows link back to the original request.</summary>
+    public string CorrelationId { get; set; } = Guid.NewGuid().ToString("N");
     public bool IsSystem => true;
 }

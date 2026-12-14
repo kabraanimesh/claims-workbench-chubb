@@ -99,6 +99,7 @@ public sealed class AuditInterceptor(IRequestContext requestContext, IClock cloc
         {
             case EntityState.Added:
                 after = properties.ToDictionary(p => p.Metadata.Name, p => p.CurrentValue);
+                foreach (var (name, value) in audit?.Details ?? new Dictionary<string, object?>()) after[name] = value;
                 break;
             case EntityState.Modified:
                 var changed = properties.Where(p => p.IsModified && !Equals(p.OriginalValue, p.CurrentValue)).ToList();

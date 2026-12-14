@@ -1,6 +1,7 @@
 using Claims.Api.Application.Common;
 using Claims.Api.Application.Dtos.Auth;
 using Claims.Api.Application.Dtos.Claims;
+using Claims.Api.Application.Dtos.Partners;
 using Claims.Api.Application.Dtos.Reserves;
 
 namespace Claims.Api.Application.Validators;
@@ -30,6 +31,16 @@ internal static class RequestValidators
     public static Error? Validate(AddNoteRequestDto request) => new ValidationErrors()
         .Require(!string.IsNullOrWhiteSpace(request.Body), "body", "Note text is required.")
         .Require(request.Body is null || request.Body.Length <= MaxNoteLength, "body", $"Notes are limited to {MaxNoteLength} characters.")
+        .ToError();
+
+    public const int MaxSubjectLength = 300;
+    public const int MaxMessageLength = 10_000;
+
+    public static Error? Validate(SendMessageRequestDto request) => new ValidationErrors()
+        .Require(!string.IsNullOrWhiteSpace(request.Subject), "subject", "Subject is required.")
+        .Require(request.Subject is null || request.Subject.Trim().Length <= MaxSubjectLength, "subject", $"Subjects are limited to {MaxSubjectLength} characters.")
+        .Require(!string.IsNullOrWhiteSpace(request.Body), "body", "Message text is required.")
+        .Require(request.Body is null || request.Body.Trim().Length <= MaxMessageLength, "body", $"Messages are limited to {MaxMessageLength} characters.")
         .ToError();
 
     public const decimal MaxReserve = 100_000_000m;

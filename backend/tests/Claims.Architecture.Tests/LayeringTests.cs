@@ -11,7 +11,7 @@ public class LayeringTests
 {
     private static readonly Assembly ApiAssembly = typeof(Program).Assembly;
     private static readonly Assembly ModelsAssembly = typeof(Claims.Models.AssemblyMarker).Assembly;
-    private static readonly Assembly WorkerAssembly = typeof(Claims.Worker.OutboxDispatcher).Assembly;
+    private static readonly Assembly WorkerAssembly = typeof(Claims.Worker.WorkerHost).Assembly;
 
     private const string EfCore = "Microsoft.EntityFrameworkCore";
     private const string Npgsql = "Npgsql";

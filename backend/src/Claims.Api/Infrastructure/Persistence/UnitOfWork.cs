@@ -1,5 +1,7 @@
 using Claims.Api.Application.Common;
 using Claims.Api.Application.Interfaces;
+using Claims.Api.Infrastructure.Outbox;
+using Claims.Models.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Claims.Api.Infrastructure.Persistence;
@@ -19,7 +21,10 @@ internal sealed class UnitOfWork(ClaimsDbContext context) : IUnitOfWork
         context.PendingAudit = audit;
         try
         {
+            var queuedEvents = context.ChangeTracker.Entries<OutboxMessage>().Any(e => e.State == EntityState.Added);
             await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            // After the commit, wake any listening worker. Only a hint: the worker also polls, so a lost NOTIFY just waits.
+            if (queuedEvents) await OutboxSignal.TryNotifyAsync(context).ConfigureAwait(false);
         }
         catch (DbUpdateConcurrencyException ex)
         {
