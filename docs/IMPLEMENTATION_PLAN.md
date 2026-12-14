@@ -188,6 +188,20 @@ HTTP via `ResultExtensions`. Each service method gets unit tests with fake repos
 **Done when** an adjuster logs in, sees their seeded caseload, filters it and opens a claim.
 **Commits**: `feat(ui): app shell and login`, `feat(ui): caseload grid with URL-synced filters`.
 
+**As built (deviations):**
+- No left nav yet: there is one screen. It arrives with the dashboard (phase 9); the top bar carries the app
+  name and a user menu (role, market, reserve authority, supervisor, sign out).
+- Session: token in memory + `sessionStorage`, auto sign-out at `expiresAt`, any 401 ends the session and the
+  login page says it expired. Deliberate sign-out drops `returnTo`, so the next person starts at the caseload;
+  `returnTo` only accepts same-app paths (no open redirect). The query cache is cleared on every sign-in/out.
+- Screens are lazy-loaded routes (the data grid is ~45% of the bundle) with a route error page that offers a
+  reload when a chunk is missing after a release.
+- `If-Match`: the client takes an `ifMatch` option and returns the `ETag`; first used by phase 4 mutations.
+- Backend fixes found by using the screen: closed claims now sort last by "next action due" (they have none);
+  the API serialises numbers strictly, so the contract no longer types integers as `number | string`.
+- Search covers claim no., external reference, policy no. and policyholder — not vehicle registration yet.
+- Tests: MSW at the network layer, so the real client (headers, problem details, 401) runs in component tests.
+
 ## Phase 4 — Screen: Claim Workspace core (0:40) ⭐
 
 **Tasks**

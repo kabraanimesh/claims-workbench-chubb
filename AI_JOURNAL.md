@@ -139,6 +139,27 @@ asked, what it proposed, what I accepted, and where I overrode or corrected it �
   System.Text.Json 11.0.0, and JwtBearer pulled Microsoft.Bcl.Cryptography 10.0.2. Pinned Serilog to its 10.x line
   and lifted Bcl.Cryptography to 10.0.16 rather than suppressing the warnings.
 
+## Session 5 — 2026-12-14 · Phase 3: app shell, login, caseload
+
+- **Asked:** move the repo to a separate GitHub account with a personal name/email, then start phase 3.
+- **AI did:** rewrote the 15 commits' author to the personal identity (dates, messages and trees verified
+  identical), pinned the remote to that account, pushed after the user signed in. Then the frontend: fetch
+  client (JWT, `If-Match`, problem details → `ApiError`), session store, login with zod validation, auth guard,
+  app shell + user menu, URL-synced caseload (tabs with counts, filters, debounced search, server sort/paging,
+  skeleton/empty/error states), 29 component tests with MSW.
+- **Verified in a real browser against the running API**, which found five things the tests did not:
+  - **Closed claims sorted first** under "next action due" (oldest due dates). Backend fix + an integration test
+    shown to fail before the fix.
+  - **Tooltips replaced cell text for screen readers** — MUI's tooltip sets `aria-label`, so the policyholder
+    cell was announced as "2014 Volkswagen Golf". Switched to `describeChild` and added a test.
+  - **Sign-out kept `returnTo`**, so the next person would land on the previous user's claim.
+  - **No error page for failed lazy chunks** — React Router's developer page showed during a dev-server reload.
+  - The search placeholder promised registration search the API doesn't do; changed the text, logged the gap.
+- **Caught (AI's own mistakes):** the generated TS types had every integer as `number | string` because the
+  web JSON default accepts numeric strings; made the API strict instead of casting in the UI. The contract test
+  located the repo via the build output folder, so it broke when built elsewhere; it now uses the source path.
+- **Library drift:** MSW 3 renamed `onUnhandledRequest` to `onUnhandledFrame`, caught by the type check.
+
 ---
 
 ## Reflections

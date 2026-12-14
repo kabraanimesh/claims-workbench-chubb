@@ -4,7 +4,7 @@ A unified workbench for motor and property **claims adjusters**: manage a caselo
 through their lifecycle, manage reserves (outstanding liability), attach documents and communicate with
 partner repairers.
 
-> Status: **Phase 2 — core API** (auth, caseload, claim detail, transitions, notes, timeline, supervisor reserve decisions). See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md).
+> Status: **Phase 3 — app shell, login and caseload screen** on top of the core API (auth, caseload, claim detail, transitions, notes, timeline, supervisor reserve decisions). See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md).
 
 ## Stack
 
@@ -50,6 +50,8 @@ npm run dev
 | Health | http://localhost:5080/health/live · /health/ready |
 | MinIO console | http://localhost:9001 |
 
+Open the frontend and sign in with one of the **seeded logins** below (e.g. `gb.adjuster1`).
+
 ### Seed data
 
 On first start in Development the API applies migrations and seeds deterministic demo data (fixed random
@@ -90,7 +92,7 @@ the append-only trigger still blocks `UPDATE`/`DELETE`/`TRUNCATE`.
 
 ```bash
 dotnet test backend/ClaimsWorkbench.slnx   # integration tests start a throwaway Postgres container (Docker required)
-cd frontend && npm test
+cd frontend && npm test          # component tests against an MSW-mocked API; also: npm run lint, npm run build
 ```
 
 The API contract is committed as `contracts/openapi.json`; a test fails if the API drifts from it. After an
@@ -116,4 +118,8 @@ _Summary to be finalised in phase 8 — see [docs/DESIGN.md](docs/DESIGN.md) and
 
 ## Known gaps & next steps
 
-_To be finalised in phase 8._
+_To be finalised in phase 8._ Collected so far:
+
+- Caseload search does not match vehicle registration or property address yet.
+- Tab counts show each view's total, not the total under the current filters.
+- The main bundle is ~716 kB (MUI); the data grid loads separately with the caseload screen.
